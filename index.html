@@ -1,0 +1,2808 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>NCR ATM Log Analyzer v3</title>
+<style>
+:root {
+  --bg:#09090f;--panel:#0f1117;--panel2:#141720;--panel3:#1a1e28;
+  --border:#252a38;--border2:#1e2330;
+  --accent:#00c8ff;--accent2:#0077ff;--green:#00d68f;--warn:#ffb547;
+  --err:#ff4d6d;--ok:#00d68f;--purple:#b57bee;
+  --text:#dde4f0;--muted:#5a6480;--muted2:#3d4560;--tag:#151a26;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:var(--bg);color:var(--text);font-family:'Segoe UI',system-ui,sans-serif;font-size:13px;height:100vh;display:flex;flex-direction:column;overflow:hidden}
+
+/* TOPBAR */
+.topbar{background:var(--panel);border-bottom:1px solid var(--border);padding:0 16px;display:flex;align-items:center;gap:10px;height:48px;flex-shrink:0;position:relative}
+.topbar::after{content:'';position:absolute;bottom:0;left:0;right:0;height:1px;background:linear-gradient(90deg,var(--accent2),var(--accent),transparent 60%);opacity:0.5}
+.logo{display:flex;align-items:center;gap:10px}
+.logo-icon{width:28px;height:28px;background:linear-gradient(135deg,var(--accent2),var(--accent));border-radius:7px;display:flex;align-items:center;justify-content:center;font-size:15px;flex-shrink:0}
+.logo-text{font-size:14px;font-weight:700;color:var(--text);letter-spacing:-.3px}
+.logo-sub{font-size:10px;color:var(--muted);font-weight:400;margin-top:1px}
+.sep{width:1px;height:24px;background:var(--border)}
+.nav-tabs{display:flex;gap:2px}
+.nav-tab{background:none;border:none;color:var(--muted);padding:5px 11px;border-radius:6px;cursor:pointer;font-size:12px;font-weight:500;transition:all .15s;display:flex;align-items:center;gap:5px}
+.nav-tab:hover{color:var(--text);background:var(--panel3)}
+.nav-tab.active{color:var(--accent);background:rgba(0,200,255,.08);border:1px solid rgba(0,200,255,.15)}
+.topbar-right{margin-left:auto;display:flex;gap:8px;align-items:center}
+.pill{background:var(--tag);border:1px solid var(--border);border-radius:20px;padding:3px 10px;font-size:11px;color:var(--muted)}
+.pill.ok{background:rgba(0,214,143,.1);color:var(--ok);border-color:rgba(0,214,143,.3)}
+.pill.warn{background:rgba(255,181,71,.1);color:var(--warn);border-color:rgba(255,181,71,.3)}
+.pill.err{background:rgba(255,77,109,.1);color:var(--err);border-color:rgba(255,77,109,.3)}
+.pill.info{background:rgba(0,200,255,.1);color:var(--accent);border-color:rgba(0,200,255,.25)}
+label.btn,button.btn{background:linear-gradient(135deg,var(--accent2),var(--accent));color:#000;border:none;border-radius:7px;padding:6px 14px;font-size:12px;font-weight:700;cursor:pointer;white-space:nowrap;transition:all .15s;letter-spacing:.2px}
+label.btn:hover,button.btn:hover{opacity:.88;transform:translateY(-1px)}
+button.btn.ghost{background:var(--panel3);color:var(--text);border:1px solid var(--border);font-weight:500}
+button.btn.ghost:hover{border-color:var(--accent);color:var(--accent)}
+input[type=file]{display:none}
+
+/* LAYOUT */
+.body{display:flex;flex:1;overflow:hidden}
+
+/* LEFT SIDEBAR */
+.left{width:250px;flex-shrink:0;background:var(--panel);border-right:1px solid var(--border);display:flex;flex-direction:column;overflow:hidden}
+.left-section{padding:10px 12px;border-bottom:1px solid var(--border2)}
+.sec-label{font-size:9px;text-transform:uppercase;letter-spacing:1.2px;color:var(--muted2);margin-bottom:8px;display:flex;align-items:center;gap:6px}
+.sec-label::after{content:'';flex:1;height:1px;background:var(--border2)}
+
+.issue-list{display:flex;flex-direction:column;gap:3px;max-height:160px;overflow-y:auto}
+.issue-item{display:flex;gap:7px;padding:5px 7px;border-radius:6px;cursor:pointer;transition:background .12s;border:1px solid transparent;align-items:flex-start}
+.issue-item:hover{background:var(--tag)}
+.issue-item.err{border-color:rgba(255,77,109,.25);background:rgba(255,77,109,.06)}
+.issue-item.warn{border-color:rgba(255,181,71,.2);background:rgba(255,181,71,.05)}
+.issue-item.info{border-color:rgba(0,200,255,.15);background:rgba(0,200,255,.05)}
+.issue-dot{width:6px;height:6px;border-radius:50%;margin-top:4px;flex-shrink:0}
+.issue-title{font-size:11px;font-weight:600;line-height:1.3}
+.issue-sub{font-size:10px;color:var(--muted);margin-top:1px}
+
+.dev-grid{display:grid;grid-template-columns:1fr 1fr;gap:4px}
+.dev-card{background:var(--tag);border-radius:6px;padding:6px 8px;border:1px solid var(--border2)}
+.dev-name{font-size:9px;color:var(--muted);margin-bottom:2px;text-transform:uppercase;letter-spacing:.5px}
+.dev-status{font-size:11px;font-weight:600;display:flex;align-items:center;gap:4px}
+.dot{width:6px;height:6px;border-radius:50%;display:inline-block;flex-shrink:0}
+
+.cass-list{display:flex;flex-direction:column;gap:5px}
+.cass-row{display:flex;align-items:center;gap:7px}
+.cass-label{font-size:10px;color:var(--muted);min-width:52px}
+.cass-bar-bg{flex:1;height:5px;background:var(--border2);border-radius:3px;overflow:hidden}
+.cass-bar{height:100%;border-radius:3px}
+.cass-val{font-size:10px;color:var(--muted);min-width:32px;text-align:right}
+
+.kv-row{display:flex;gap:6px;margin-bottom:4px;font-size:11px;align-items:baseline}
+.kv-key{color:var(--muted);min-width:68px;font-size:10px}
+.kv-val{color:var(--text);font-weight:500;word-break:break-all}
+
+.left-scroll{flex:1;overflow-y:auto;padding:10px 12px}
+.left-scroll::-webkit-scrollbar{width:3px}
+.left-scroll::-webkit-scrollbar-thumb{background:var(--border)}
+
+/* CENTER */
+.center{flex:1;display:flex;flex-direction:column;overflow:hidden}
+.toolbar{background:var(--panel2);border-bottom:1px solid var(--border);padding:7px 12px;display:flex;align-items:center;gap:6px;flex-shrink:0}
+.search-wrap{position:relative;flex:1;max-width:280px}
+.search-wrap input{width:100%;background:var(--bg);border:1px solid var(--border);border-radius:6px;color:var(--text);padding:5px 9px 5px 26px;font-size:12px;outline:none;transition:border .15s}
+.search-wrap input:focus{border-color:var(--accent)}
+.search-icon{position:absolute;left:7px;top:50%;transform:translateY(-50%);color:var(--muted);font-size:11px;pointer-events:none}
+.filter-btn{background:var(--tag);border:1px solid var(--border);border-radius:6px;color:var(--muted);padding:4px 8px;font-size:11px;cursor:pointer;transition:all .12s;white-space:nowrap}
+.filter-btn:hover,.filter-btn.on{border-color:var(--accent);color:var(--accent);background:rgba(0,200,255,.07)}
+.filter-btn.warn-filter.on{border-color:var(--warn);color:var(--warn);background:rgba(255,181,71,.07)}
+.filter-btn.err-filter.on{border-color:var(--err);color:var(--err);background:rgba(255,77,109,.07)}
+.msg-count{margin-left:auto;font-size:11px;color:var(--muted);white-space:nowrap}
+
+/* MSG LIST */
+.msg-list{flex:1;overflow-y:auto;padding:6px 10px;display:flex;flex-direction:column;gap:2px}
+.msg-list::-webkit-scrollbar{width:4px}
+.msg-list::-webkit-scrollbar-thumb{background:var(--border);border-radius:2px}
+
+.msg-row{border-radius:7px;border:1px solid var(--border2);overflow:hidden;transition:border-color .1s}
+.msg-row:hover{border-color:var(--border)}
+.msg-row.host{border-left:3px solid var(--accent2)}
+.msg-row.atm{border-left:3px solid var(--green)}
+.msg-row.is-err{border-left:3px solid var(--err);background:rgba(255,77,109,.03)}
+.msg-row.is-warn{border-left:3px solid var(--warn)}
+.msg-row.is-crit{border-left:3px solid var(--err);background:rgba(255,77,109,.06);box-shadow:0 0 0 1px rgba(255,77,109,.15)}
+
+.msg-head{display:flex;align-items:center;gap:7px;padding:5px 9px;cursor:pointer;user-select:none}
+.msg-head:hover{background:rgba(255,255,255,.015)}
+.mh-time{font-family:'Consolas',monospace;font-size:10px;color:var(--muted);min-width:70px}
+.mh-dir{font-size:9px;font-weight:700;padding:2px 5px;border-radius:6px;min-width:46px;text-align:center;letter-spacing:.3px}
+.dir-h{background:rgba(0,119,255,.12);color:var(--accent2)}
+.dir-a{background:rgba(0,214,143,.12);color:var(--green)}
+.mh-cls{font-family:'Consolas',monospace;font-size:9px;background:var(--tag);padding:1px 5px;border-radius:3px;color:var(--muted2)}
+.mh-name{font-size:11px;font-weight:600;flex:1}
+.mh-badge{font-size:9px;padding:1px 5px;border-radius:8px;font-weight:600;flex-shrink:0}
+.badge-err{background:rgba(255,77,109,.15);color:var(--err)}
+.badge-warn{background:rgba(255,181,71,.12);color:var(--warn)}
+.badge-ok{background:rgba(0,214,143,.12);color:var(--ok)}
+.badge-crit{background:var(--err);color:#fff;animation:blink 2s infinite}
+@keyframes blink{0%,100%{opacity:1}50%{opacity:.6}}
+.mh-desc{font-size:10px;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:200px}
+.mh-arrow{color:var(--muted2);font-size:9px;transition:transform .2s;flex-shrink:0}
+.msg-row.open .mh-arrow{transform:rotate(90deg)}
+
+.msg-body{display:none;border-top:1px solid var(--border2);background:rgba(0,0,0,.2)}
+.msg-row.open .msg-body{display:block}
+.detail-table{width:100%;border-collapse:collapse}
+.detail-table tr td{padding:4px 10px;border-bottom:1px solid rgba(255,255,255,.025);font-size:11px;vertical-align:top}
+.detail-table tr:last-child td{border-bottom:none}
+.detail-table tr:hover td{background:rgba(255,255,255,.015)}
+.detail-table td:first-child{color:var(--muted);width:150px;font-size:10px;font-family:'Consolas',monospace}
+.detail-table td:last-child{font-family:'Consolas',monospace;word-break:break-all;color:var(--text)}
+.detail-table td.highlight{color:var(--err);font-weight:600}
+.detail-table td.highlight-warn{color:var(--warn);font-weight:600}
+.detail-table td.highlight-ok{color:var(--ok)}
+.raw-row{padding:6px 10px;border-top:1px solid var(--border2)}
+.raw-toggle{color:var(--muted);font-size:10px;cursor:pointer;display:inline-flex;align-items:center;gap:4px;margin-bottom:4px}
+.raw-toggle:hover{color:var(--accent)}
+.raw-pre{display:none;font-family:'Consolas',monospace;font-size:10px;color:var(--muted);background:var(--bg);padding:8px;border-radius:4px;overflow-x:auto;white-space:pre-wrap;word-break:break-all;border:1px solid var(--border2)}
+.raw-pre.show{display:block}
+.error-decode-box{margin:6px 10px;padding:10px 12px;background:rgba(255,77,109,.07);border:1px solid rgba(255,77,109,.25);border-radius:6px;font-size:11px}
+.error-decode-title{font-weight:700;color:var(--err);margin-bottom:6px;font-size:12px}
+.error-decode-row{display:flex;gap:8px;margin-bottom:3px}
+.error-decode-key{color:var(--muted);min-width:110px;font-size:10px}
+.error-decode-val{color:var(--text);font-weight:500}
+.error-decode-val.ok{color:var(--ok)}
+.error-decode-val.warn{color:var(--warn)}
+.error-decode-val.err{color:var(--err)}
+
+/* AI CHAT */
+.right{width:300px;flex-shrink:0;background:var(--panel);border-left:1px solid var(--border);display:flex;flex-direction:column;overflow:hidden}
+.chat-header{padding:10px 12px;border-bottom:1px solid var(--border);display:flex;align-items:center;gap:8px}
+.chat-title{font-weight:700;font-size:13px}
+.ai-dot{width:8px;height:8px;border-radius:50%;background:var(--accent);animation:pulse 2.5s infinite}
+@keyframes pulse{0%,100%{opacity:1;transform:scale(1)}50%{opacity:.5;transform:scale(.8)}}
+.chat-msgs{flex:1;overflow-y:auto;padding:10px;display:flex;flex-direction:column;gap:8px}
+.chat-msgs::-webkit-scrollbar{width:3px}
+.chat-msgs::-webkit-scrollbar-thumb{background:var(--border)}
+.chat-bubble{max-width:92%;padding:8px 11px;border-radius:10px;font-size:12px;line-height:1.55}
+.chat-bubble.ai{background:var(--panel2);border:1px solid var(--border);align-self:flex-start;border-bottom-left-radius:2px}
+.chat-bubble.user{background:linear-gradient(135deg,rgba(0,119,255,.15),rgba(0,200,255,.1));border:1px solid rgba(0,200,255,.2);align-self:flex-end;border-bottom-right-radius:2px;color:var(--accent)}
+.chat-bubble.ai b{color:var(--accent)}
+.chat-bubble.ai .err-text{color:var(--err)}
+.chat-bubble.ai .ok-text{color:var(--ok)}
+.chat-bubble.ai .warn-text{color:var(--warn)}
+.chat-bubble.ai code{background:var(--tag);padding:1px 4px;border-radius:3px;font-size:10px;font-family:'Consolas',monospace;color:var(--accent)}
+.quick-btns{padding:7px 10px;display:flex;flex-wrap:wrap;gap:4px;border-top:1px solid var(--border)}
+.qbtn{background:var(--tag);border:1px solid var(--border2);border-radius:12px;color:var(--muted);padding:4px 9px;font-size:10px;cursor:pointer;transition:all .12s}
+.qbtn:hover{border-color:var(--accent);color:var(--accent)}
+.chat-input-row{padding:8px 10px;border-top:1px solid var(--border);display:flex;gap:5px}
+.chat-input{flex:1;background:var(--bg);border:1px solid var(--border);border-radius:8px;color:var(--text);padding:7px 10px;font-size:12px;outline:none;resize:none;font-family:inherit;transition:border .15s}
+.chat-input:focus{border-color:var(--accent)}
+.send-btn{background:linear-gradient(135deg,var(--accent2),var(--accent));border:none;border-radius:8px;color:#000;padding:7px 12px;cursor:pointer;font-size:13px;font-weight:800;transition:all .15s}
+.send-btn:hover{opacity:.85;transform:translateY(-1px)}
+.thinking{display:flex;gap:4px;align-items:center;padding:4px 0}
+.thinking span{width:5px;height:5px;border-radius:50%;background:var(--muted2);animation:tbounce .9s infinite}
+.thinking span:nth-child(2){animation-delay:.15s}
+.thinking span:nth-child(3){animation-delay:.3s}
+@keyframes tbounce{0%,100%{transform:translateY(0);background:var(--muted2)}50%{transform:translateY(-5px);background:var(--accent)}}
+
+/* FLOW */
+.flow-container{flex:1;overflow:auto;padding:16px;display:none}
+.flow-container.active{display:flex;gap:0;align-items:flex-start}
+.flow-col{display:flex;flex-direction:column;align-items:center;min-width:210px}
+.flow-col-label{font-size:10px;font-weight:700;color:var(--muted);margin-bottom:14px;text-transform:uppercase;letter-spacing:1px;display:flex;align-items:center;gap:6px}
+.flow-gap{flex:1;display:flex;align-items:center;justify-content:center;min-width:60px;flex-direction:column;gap:4px}
+.flow-line{width:2px;background:linear-gradient(var(--accent2),var(--accent));flex:1;min-height:100px;margin:0 auto;opacity:.3}
+.flow-box{background:var(--panel2);border:1px solid var(--border);border-radius:7px;padding:7px 10px;font-size:11px;margin:2px 0;width:195px;cursor:pointer;transition:all .12s}
+.flow-box:hover{border-color:var(--accent);transform:translateX(2px)}
+.flow-box.host{border-left:3px solid var(--accent2)}
+.flow-box.atm{border-left:3px solid var(--green)}
+.flow-box.err{border-left:3px solid var(--err);background:rgba(255,77,109,.06)}
+.flow-box.warn{border-left:3px solid var(--warn)}
+.flow-name{font-weight:600;margin-bottom:1px}
+.flow-time{font-size:9px;color:var(--muted);font-family:'Consolas',monospace}
+.flow-connector{width:2px;height:10px;background:var(--border2);margin:0 auto}
+
+/* DASHBOARD */
+.dash-view{flex:1;overflow-y:auto;padding:14px;display:none;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:10px;align-content:start}
+.dash-view.active{display:grid}
+.deposits-view{flex:1;overflow-y:auto;padding:14px;display:none}
+.deposits-view.active{display:block}
+.dep-card{background:var(--panel);border:1px solid var(--border);border-radius:10px;padding:14px;margin-bottom:12px}
+.dep-head{display:flex;align-items:center;gap:10px;margin-bottom:10px;flex-wrap:wrap}
+.dep-badge{font-size:10px;text-transform:uppercase;letter-spacing:.5px;padding:3px 8px;border-radius:5px;font-weight:600}
+.dep-badge.ok{background:rgba(0,214,143,.15);color:var(--ok)}
+.dep-badge.warn{background:rgba(255,181,71,.15);color:var(--warn)}
+.dep-badge.err{background:rgba(255,77,109,.15);color:var(--err)}
+.dep-title{font-size:13px;font-weight:600;color:var(--text)}
+.dep-time{font-size:11px;color:var(--muted);margin-left:auto}
+.dep-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:8px;margin-bottom:10px}
+.dep-stat{background:var(--panel2);border-radius:8px;padding:8px 10px}
+.dep-stat-label{font-size:9px;text-transform:uppercase;color:var(--muted2);letter-spacing:.5px;margin-bottom:3px}
+.dep-stat-value{font-size:13px;color:var(--text);font-weight:600}
+.dep-table{width:100%;border-collapse:collapse;font-size:11px;margin-top:6px}
+.dep-table th,.dep-table td{padding:4px 8px;text-align:right;border-bottom:1px solid var(--border2)}
+.dep-table th:first-child,.dep-table td:first-child{text-align:left;color:var(--muted)}
+.dep-table th{color:var(--muted2);font-weight:500;text-transform:uppercase;font-size:9px}
+.dep-table tr.dep-total td{font-weight:600;color:var(--accent)}
+.dep-note{font-size:11px;color:var(--muted);margin-top:6px}
+.dep-raw-toggle{font-size:10px;color:var(--accent);cursor:pointer;margin-top:8px;display:inline-block}
+.dash-card{background:var(--panel);border:1px solid var(--border);border-radius:10px;padding:12px}
+.dash-card-title{font-size:9px;text-transform:uppercase;letter-spacing:1px;color:var(--muted2);margin-bottom:10px;display:flex;align-items:center;gap:6px}
+.dash-card-title::after{content:'';flex:1;height:1px;background:var(--border2)}
+.stat-row{display:flex;align-items:center;justify-content:space-between;padding:4px 0;border-bottom:1px solid rgba(255,255,255,.025)}
+.stat-row:last-child{border:none}
+.stat-label{font-size:11px;color:var(--muted)}
+.stat-value{font-size:13px;font-weight:700}
+.session-timeline{display:flex;flex-direction:column;gap:5px;max-height:200px;overflow-y:auto}
+.sess-row{display:flex;gap:8px;align-items:center;padding:5px 7px;background:var(--tag);border-radius:5px;cursor:pointer;border:1px solid var(--border2)}
+.sess-row:hover{border-color:var(--accent)}
+.sess-dot{width:7px;height:7px;border-radius:50%;background:var(--ok);flex-shrink:0}
+.sess-dot.warn{background:var(--warn)}
+.sess-dot.err{background:var(--err)}
+.sess-time{font-family:'Consolas',monospace;font-size:10px;color:var(--muted);min-width:85px}
+.sess-desc{font-size:11px;flex:1}
+.sess-count{font-size:10px;color:var(--muted2)}
+
+/* ERROR STATUS TAB */
+.error-status-view{flex:1;overflow:hidden;display:none}
+.error-status-view.active{display:flex}
+.es-search-bar{display:flex;gap:8px;margin-bottom:14px}
+.es-search-bar input{flex:1;background:var(--panel2);border:1px solid var(--border);border-radius:7px;color:var(--text);padding:7px 12px;font-size:12px;outline:none}
+.es-search-bar input:focus{border-color:var(--accent)}
+.es-input-wrapper{background:var(--panel);border:1px solid var(--border);border-radius:10px;padding:14px;margin-bottom:14px}
+.es-input-wrapper h3{font-size:13px;font-weight:700;margin-bottom:10px;color:var(--accent)}
+.es-input-wrapper p{font-size:11px;color:var(--muted);margin-bottom:10px;line-height:1.5}
+.es-field-row{display:flex;align-items:center;gap:8px;margin-bottom:8px}
+.es-field-label{font-size:11px;color:var(--muted);min-width:90px}
+.es-field-input{background:var(--bg);border:1px solid var(--border);border-radius:6px;color:var(--text);padding:5px 9px;font-size:12px;font-family:'Consolas',monospace;width:200px;outline:none}
+.es-field-input:focus{border-color:var(--accent)}
+.es-decode-btn{background:linear-gradient(135deg,var(--accent2),var(--accent));border:none;border-radius:7px;color:#000;padding:7px 16px;font-size:12px;font-weight:700;cursor:pointer}
+.es-result{background:var(--panel2);border:1px solid var(--border);border-radius:10px;padding:14px;margin-bottom:14px}
+.es-result-title{font-size:12px;font-weight:700;color:var(--accent);margin-bottom:10px;font-family:'Consolas',monospace}
+.es-row{display:flex;gap:10px;padding:5px 0;border-bottom:1px solid var(--border2)}
+.es-row:last-child{border:none}
+.es-key{font-size:11px;color:var(--muted);min-width:160px}
+.es-val{font-size:11px;font-weight:600;font-family:'Consolas',monospace}
+.es-val.ok{color:var(--ok)}
+.es-val.warn{color:var(--warn)}
+.es-val.err{color:var(--err)}
+
+.es-log-item{padding:7px 9px;border-radius:7px;border:1px solid var(--border2);cursor:pointer;transition:all .12s;background:var(--tag)}
+.es-log-item:hover{border-color:var(--accent);background:rgba(0,200,255,.05)}
+.es-log-item.active{border-color:var(--accent);background:rgba(0,200,255,.1)}
+.es-log-item.sev-err{border-left:3px solid var(--err)}
+.es-log-item.sev-warn{border-left:3px solid var(--warn)}
+.es-log-item.sev-ok{border-left:3px solid var(--ok)}
+.es-log-time{font-family:'Consolas',monospace;font-size:10px;color:var(--muted);margin-bottom:3px}
+.es-log-code{font-family:'Consolas',monospace;font-size:11px;font-weight:700;color:var(--text);margin-bottom:2px;word-break:break-all}
+.es-log-desc{font-size:10px;color:var(--muted);line-height:1.4}
+.module-table{width:100%;border-collapse:collapse;font-size:11px;margin-top:8px}
+.module-table th{text-align:left;padding:5px 8px;border-bottom:1px solid var(--border);font-size:10px;color:var(--muted2);text-transform:uppercase;letter-spacing:.5px;background:var(--panel3)}
+.module-table td{padding:5px 8px;border-bottom:1px solid var(--border2)}
+.module-table tr:hover td{background:rgba(255,255,255,.02)}
+.module-table td:first-child{font-family:'Consolas',monospace;color:var(--accent);font-weight:700}
+.module-table td:last-child{color:var(--muted)}
+
+/* EMPTY */
+.empty-state{display:flex;flex-direction:column;align-items:center;justify-content:center;height:100%;gap:12px;color:var(--muted);padding:20px}
+.empty-icon{font-size:44px;opacity:.5}
+.empty-title{font-size:16px;font-weight:700;color:var(--text)}
+.empty-sub{font-size:12px;text-align:center;max-width:280px;line-height:1.6;color:var(--muted)}
+
+/* SCROLLBARS */
+::-webkit-scrollbar{width:5px;height:5px}
+::-webkit-scrollbar-track{background:transparent}
+::-webkit-scrollbar-thumb{background:var(--border);border-radius:3px}
+
+/* FILE TYPE BADGES */
+.ftype-badge{font-size:9px;padding:1px 6px;border-radius:4px;font-weight:700;margin-left:4px}
+.ftype-ndc{background:rgba(0,200,255,.15);color:var(--accent)}
+.ftype-debug{background:rgba(181,123,238,.15);color:var(--purple)}
+.ftype-ej{background:rgba(0,214,143,.15);color:var(--ok)}
+.ftype-xfs{background:rgba(255,181,71,.15);color:var(--warn)}
+.ftype-emvdebug{background:rgba(255,100,200,.15);color:#ff64c8}
+.ftype-emvxfs{background:rgba(255,140,80,.15);color:#ff8c50}
+.ftype-statedata{background:rgba(100,180,255,.15);color:#64b4ff}
+.ftype-xfs{background:rgba(255,181,71,.15);color:var(--warn)}
+.ftype-err{background:rgba(255,77,109,.15);color:var(--err)}
+.ftype-error_status{background:rgba(255,77,109,.15);color:var(--err)}
+
+/* DRAG OVERLAY */
+.drag-overlay{position:fixed;inset:0;background:rgba(0,200,255,.08);border:3px dashed var(--accent);display:none;align-items:center;justify-content:center;z-index:100;font-size:22px;font-weight:700;color:var(--accent)}
+.drag-overlay.show{display:flex}
+
+/* Search bar */
+.txn-search-wrap{position:sticky;top:0;z-index:10;background:var(--bg);padding:10px 0 8px;margin-bottom:4px}
+.txn-search-box{display:flex;align-items:center;gap:8px;background:var(--panel);border:1px solid var(--border);border-radius:8px;padding:7px 12px}
+.txn-search-box input{flex:1;background:none;border:none;outline:none;color:var(--text);font-size:13px;font-family:inherit}
+.txn-search-box input::placeholder{color:var(--muted)}
+.txn-search-icon{color:var(--muted);font-size:14px;flex-shrink:0}
+.txn-search-clear{background:none;border:none;color:var(--muted);cursor:pointer;font-size:14px;padding:0;line-height:1;flex-shrink:0;display:none}
+.txn-search-clear:hover{color:var(--text)}
+.txn-search-count{font-size:11px;color:var(--muted);white-space:nowrap;min-width:60px;text-align:right}
+.txn-no-results{text-align:center;padding:40px 20px;color:var(--muted);font-size:13px}
+.dep-card[data-hidden]{display:none}
+
+/* Toggle switch */
+.toggle-group{display:flex;gap:4px;flex-wrap:wrap}
+
+/* Cassette breakdown visual */
+.cass-flow{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
+.cass-block{background:var(--panel3);border:1px solid var(--border);border-radius:8px;padding:8px 10px;min-width:110px;flex:1}
+.cass-block-title{font-size:9px;text-transform:uppercase;letter-spacing:.8px;color:var(--accent);margin-bottom:6px;font-weight:700}
+.cass-denom-row{display:flex;justify-content:space-between;align-items:center;padding:2px 0;border-bottom:1px solid var(--border2);font-size:11px}
+.cass-denom-row:last-child{border:none}
+.cass-denom-label{color:var(--muted)}
+.cass-denom-count{color:var(--text);font-weight:600}
+.cass-total-row{display:flex;justify-content:space-between;margin-top:5px;padding-top:5px;border-top:1px solid var(--border);font-size:11px;font-weight:700;color:var(--ok)}
+.cass-special-block{background:rgba(255,181,71,.07);border-color:rgba(255,181,71,.25)}
+.cass-special-block .cass-block-title{color:var(--warn)}
+
+/* Withdrawal cards */
+.wd-card{background:var(--panel);border:1px solid var(--border);border-radius:10px;padding:14px;margin-bottom:12px}
+.wd-head{display:flex;align-items:center;gap:10px;margin-bottom:10px;flex-wrap:wrap}
+.wd-badge{font-size:10px;text-transform:uppercase;letter-spacing:.5px;padding:3px 8px;border-radius:5px;font-weight:600}
+.wd-badge.ok{background:rgba(0,214,143,.15);color:var(--ok)}
+.wd-badge.warn{background:rgba(255,181,71,.15);color:var(--warn)}
+.wd-badge.err{background:rgba(255,77,109,.15);color:var(--err)}
+.wd-cassette-row{display:flex;align-items:center;gap:8px;padding:5px 0;border-bottom:1px solid var(--border2);font-size:12px}
+.wd-cassette-row:last-child{border:none}
+.wd-cass-label{min-width:80px;color:var(--muted);font-size:11px}
+.wd-cass-denom{min-width:60px;color:var(--text);font-weight:600}
+.wd-cass-count{min-width:40px;color:var(--accent);font-weight:700}
+.wd-cass-total{color:var(--ok);font-weight:700}
+.wd-cass-bar-bg{flex:1;height:4px;background:var(--border2);border-radius:2px;overflow:hidden}
+.wd-cass-bar{height:100%;background:var(--accent2);border-radius:2px}
+
+/* Timeline mini */
+.mini-timeline{height:30px;position:relative;margin:8px 0;background:var(--panel3);border-radius:4px;overflow:hidden}
+.mini-tick{position:absolute;top:0;bottom:0;width:2px;opacity:.7}
+
+/* Context menu */
+.ctx-menu{position:fixed;background:var(--panel2);border:1px solid var(--border);border-radius:8px;padding:4px;z-index:200;min-width:160px;box-shadow:0 8px 24px rgba(0,0,0,.4);display:none}
+.ctx-menu.show{display:block}
+.ctx-item{padding:7px 12px;font-size:12px;cursor:pointer;border-radius:5px;display:flex;align-items:center;gap:8px;color:var(--text)}
+.ctx-item:hover{background:var(--panel3);color:var(--accent)}
+.ctx-sep{height:1px;background:var(--border2);margin:3px 0}
+</style>
+</head>
+<body>
+
+<div class="drag-overlay" id="dragOverlay">📂 Drop log files here</div>
+
+<!-- TOPBAR -->
+<div class="topbar">
+  <div class="logo">
+    <div class="logo-icon">🏧</div>
+    <div>
+      <div class="logo-text">NCR ATM Analyzer</div>
+      <div class="logo-sub">APTRA Advance NDC · Debug · EJ · XFS</div>
+    </div>
+  </div>
+  <div class="sep"></div>
+  <div class="nav-tabs">
+    <button class="nav-tab active" onclick="setView('messages')">📋 Messages</button>
+    <button class="nav-tab" onclick="setView('flow')">⟶ Flow</button>
+    <button class="nav-tab" onclick="setView('dashboard')">⬡ Dashboard</button>
+    <button class="nav-tab" onclick="setView('errorstatus')">🔴 Error Decoder</button>
+    <button class="nav-tab" onclick="setView('deposits')">💰 Deposits</button>
+    <button class="nav-tab" onclick="setView('withdrawals')">🏧 Withdrawals</button>
+  </div>
+  <div class="topbar-right">
+    <span class="pill" id="termPill">No file loaded</span>
+    <span class="pill" id="issuePill" style="display:none"></span>
+    <span class="pill info" id="filePill" style="display:none"></span>
+    <button class="btn ghost" onclick="clearAll()" id="clearBtn" style="display:none">✕ Clear</button>
+    <label class="btn" for="fileInput">📂 Open Logs</label>
+    <input type="file" id="fileInput" multiple accept=".log,.txt,.evt,.0,.1,.2,.3,.4,.5,.6,.7,.8,.9">
+  </div>
+</div>
+
+<div class="body">
+
+<!-- LEFT SIDEBAR -->
+<div class="left">
+  <div class="left-section">
+    <div class="sec-label">Issues</div>
+    <div class="issue-list" id="issueList">
+      <div style="color:var(--muted);font-size:11px">No file loaded</div>
+    </div>
+  </div>
+  <div class="left-section">
+    <div class="sec-label">Device Health</div>
+    <div class="dev-grid" id="devGrid">
+      <div style="color:var(--muted);font-size:11px;grid-column:span 2">—</div>
+    </div>
+  </div>
+  <div class="left-section">
+    <div class="sec-label">Cash Cassettes</div>
+    <div class="cass-list" id="cassList">
+      <div style="color:var(--muted);font-size:11px">—</div>
+    </div>
+  </div>
+  <div class="left-scroll">
+    <div class="sec-label">Terminal Info</div>
+    <div id="termInfoKV" style="color:var(--muted);font-size:11px">—</div>
+    <div style="height:10px"></div>
+    <div class="sec-label">EMV Applications</div>
+    <div id="aidList" style="font-size:11px;color:var(--muted)">—</div>
+    <div style="height:10px"></div>
+    <div class="sec-label">Loaded Files</div>
+    <div id="fileList" style="font-size:11px;color:var(--muted)">—</div>
+  </div>
+</div>
+
+<!-- CENTER -->
+<div class="center">
+  <div class="toolbar" id="msgToolbar">
+    <div class="search-wrap">
+      <span class="search-icon">🔍</span>
+      <input type="text" id="searchBox" placeholder="Search messages, errors, raw data…">
+    </div>
+    <div class="toggle-group">
+      <button class="filter-btn on" onclick="toggleFilter('host')" id="fHost">⬆ HOST</button>
+      <button class="filter-btn on" onclick="toggleFilter('atm')" id="fAtm">⬇ ATM</button>
+      <button class="filter-btn err-filter" onclick="toggleFilter('err')" id="fErr">🔴 Errors</button>
+      <button class="filter-btn warn-filter" onclick="toggleFilter('warn')" id="fWarn">🟡 Warn</button>
+      <button class="filter-btn on" onclick="toggleFilter('all')" id="fAll">All</button>
+    </div>
+    <span class="msg-count" id="msgCount">0 messages</span>
+  </div>
+
+  <!-- Messages view -->
+  <div class="msg-list" id="msgList">
+    <div class="empty-state">
+      <div class="empty-icon">🏧</div>
+      <div class="empty-title">NCR ATM Log Analyzer</div>
+      <div class="empty-sub">Drop any NCR log files here:<br>MESSAGEIN · MESSAGEOUT · DEBUG · EJ<br>OOXFS · STATEDATA · EMVDEBUG · EMVXFS</div>
+      <label class="btn" for="fileInput">Open Log Files</label>
+    </div>
+  </div>
+
+  <!-- Flow view -->
+  <div class="flow-container" id="flowView">
+    <div class="empty-state"><div class="empty-icon">⟶</div><div class="empty-title">Load files to see flow</div></div>
+  </div>
+
+  <!-- Dashboard view -->
+  <div class="dash-view" id="dashView">
+    <div class="empty-state" style="grid-column:span 3"><div class="empty-icon">⬡</div><div class="empty-title">Load files to see dashboard</div></div>
+  </div>
+
+  <!-- Deposits view -->
+  <div class="deposits-view" id="depositsView">
+    <div class="empty-state"><div class="empty-icon">💰</div><div class="empty-title">Load an EJ journal to see deposit transactions</div></div>
+  </div>
+
+  <!-- Withdrawals view -->
+  <div class="deposits-view" id="withdrawalsView">
+    <div class="empty-state"><div class="empty-icon">🏧</div><div class="empty-title">Load an EJ journal to see withdrawal transactions</div></div>
+  </div>
+
+  <!-- Error Status Decoder view -->
+  <div class="error-status-view" id="errorStatusView">
+    <div style="display:flex;gap:12px;height:100%;overflow:hidden">
+
+      <!-- LEFT: error list from messages -->
+      <div style="width:310px;flex-shrink:0;display:flex;flex-direction:column;gap:0;border-right:1px solid var(--border2);overflow:hidden">
+        <div style="padding:10px 12px;border-bottom:1px solid var(--border2);flex-shrink:0">
+          <div id="esListHeader" style="font-size:11px;font-weight:700;color:var(--text);margin-bottom:6px">Error Codes from Log</div>
+          <input oninput="esFilter=this.value;renderErrorStatusRef(true)" placeholder="🔍 Filter errors…" style="width:100%;background:var(--bg);border:1px solid var(--border);border-radius:6px;color:var(--text);padding:5px 8px;font-size:11px;outline:none" onfocus="this.style.borderColor='var(--accent)'" onblur="this.style.borderColor='var(--border)'">
+        </div>
+        <div id="esLogList" style="flex:1;overflow-y:auto;padding:6px 8px;display:flex;flex-direction:column;gap:3px">
+          <div style="color:var(--muted);font-size:11px;padding:12px 4px">No log loaded — load files from the Messages tab first</div>
+        </div>
+        <!-- Manual entry at bottom -->
+        <div style="padding:10px 12px;border-top:1px solid var(--border2);flex-shrink:0;background:var(--panel2)">
+          <div style="font-size:10px;color:var(--muted2);text-transform:uppercase;letter-spacing:.8px;margin-bottom:6px">Or paste manually</div>
+          <div style="display:flex;gap:6px">
+            <input class="es-field-input" id="esFullMsg" placeholder="*tttt*m*d*aa,M-bb,R-c" style="flex:1;min-width:0">
+            <button class="es-decode-btn" onclick="decodeErrorStatus()">Decode</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- RIGHT: decode result + reference -->
+      <div style="flex:1;overflow-y:auto;padding:12px;display:flex;flex-direction:column;gap:12px">
+        <!-- Result panel -->
+        <div id="esResult" style="display:none"></div>
+
+        <!-- Empty state when nothing selected -->
+        <div id="esEmpty" style="display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:160px;color:var(--muted);text-align:center;gap:8px">
+          <div style="font-size:36px;opacity:.4">🔴</div>
+          <div style="font-size:13px;font-weight:600;color:var(--text)">Select an error from the list</div>
+          <div style="font-size:11px;max-width:240px;line-height:1.6">Error status codes found in your log will appear on the left. Click one to decode all its fields.</div>
+        </div>
+
+        <!-- Module Status Reference -->
+        <div class="dash-card">
+          <div class="dash-card-title">M-bb Module Status Reference — Cash Dispenser (E)</div>
+          <table class="module-table">
+            <thead><tr><th>Code</th><th>Meaning</th></tr></thead>
+            <tbody id="moduleTableBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- RIGHT: AI CHAT -->
+<div class="right">
+  <div class="chat-header">
+    <span class="ai-dot"></span>
+    <span class="chat-title">AI Assistant</span>
+    <span style="margin-left:auto;font-size:10px;color:var(--muted)">NCR Expert</span>
+  </div>
+  <div class="chat-msgs" id="chatMsgs">
+    <div class="chat-bubble ai">
+      👋 Hi! I'm your <b>NCR ATM expert</b>.<br><br>
+      Drop any NCR logs and I'll decode errors, analyze transactions, explain NDC messages, and help troubleshoot issues.<br><br>
+      I know the full <b>Error Status format</b> (tttt*m*d*aa.a,M-bb,R-c) and all dispenser module codes.
+    </div>
+  </div>
+  <div class="quick-btns">
+    <button class="qbtn" onclick="quickAsk('Summarize what happened and what the root cause of any errors is')">📊 Summary</button>
+    <button class="qbtn" onclick="quickAsk('List all errors and warnings with their M-bb codes and what they mean')">🔴 All errors</button>
+    <button class="qbtn" onclick="quickAsk('What is the cassette and cash status?')">💵 Cash status</button>
+    <button class="qbtn" onclick="quickAsk('Explain the startup sequence and device initialization')">🔄 Startup</button>
+    <button class="qbtn" onclick="quickAsk('What EMV applications are configured and are there any card reader issues?')">💳 EMV/Card</button>
+    <button class="qbtn" onclick="quickAsk('What troubleshooting steps should I take based on these errors?')">🔧 Fix advice</button>
+  </div>
+  <div class="chat-input-row">
+    <textarea class="chat-input" id="chatInput" placeholder="Ask about the log or any NCR error…" rows="2" onkeydown="handleKey(event)"></textarea>
+    <button class="send-btn" onclick="sendChat()">↑</button>
+  </div>
+</div>
+
+</div>
+
+<!-- Context Menu -->
+<div class="ctx-menu" id="ctxMenu">
+  <div class="ctx-item" onclick="ctxAskAI()">🤖 Ask AI about this</div>
+  <div class="ctx-item" onclick="ctxCopyRaw()">📋 Copy raw data</div>
+  <div class="ctx-sep"></div>
+  <div class="ctx-item" onclick="ctxDecodeError()">🔴 Decode error status</div>
+</div>
+
+<script>
+// ═══════════════════════════════════════════════════════════
+//  NCR ERROR STATUS KNOWLEDGE BASE (from PDF)
+// ═══════════════════════════════════════════════════════════
+const NCR_ERROR = {
+  DEVICES: {
+    'A':'Time of Day Clock','B':'Power Failure','C':'Card Reader/Writer',
+    'E':'Cash Dispenser','F':'Depository','G':'Receipt Printer',
+    'H':'Journal Printer','J':'Vandal Guard','K':'Night Safe',
+    'L':'Encryptor','M':'Camera','N':'Door Access','O':'Flex Disk',
+    'P':'Sensor','Q':'Touch Screen','R':'Supervisor Keys','V':'Statement Printer',
+    'I':'Document Processing Module','\x5c':'Envelope Dispenser','Y':'Coin Dispenser'
+  },
+  MSG_TYPE: {'1':'Unsolicited (ATM initiated)','2':'Solicited (host requested)'},
+  // Module status codes for Cash Dispenser (E)
+  MODULE_CODES: {
+    '00':'No error',
+    '01':'Pick requested from cassette that is not installed',
+    '02':'Too many bills being rejected',
+    '03':'Pick failure',
+    '04':'Pick failure from cassette low or out of currency',
+    '05':'Sensor failure or currency jammed',
+    '06':'Divert gate failure',
+    '07':'Reject bin not present',
+    '08':'Reject bin overfilled or sensor blocked',
+    '09':'Communications failure at dispenser',
+    '10':'Operation not attempted due to previous failure',
+    '11':'Bills still in transport, operation not attempted',
+    '12':'Presenter mechanism failed or jammed',
+    '13':'Exit shutter jammed open',
+    '14':'Exit shutter jammed closed',
+    '15':'Bills observed passing overfill sensor',
+    '16':'Main transport timing disk or main AC motor failed',
+    '17':'Exit sensor failed to clear or is blocked',
+    '18':'Currency jam in presenter transport or sensor failed',
+    '19':'Exit sensor blocked (bills may be in exit slot)',
+    '20':'Dispenser not configured',
+    '21':'Security violation',
+    '22':'Security inhibition',
+    '25':'Flex disk authorization not required',
+    '28':'Area of NVRAM cannot be accessed (SOH cannot be updated)',
+    '29':'Presenter transport timing disk or motor failure',
+    '30':'Presenter transport sensors blocked or failed',
+    '32':'Heartbeat on execution processor failed (80652)',
+    '33':'Communication failure on the I2C bus (80852)',
+    '34':'Present notes operation attempted without notes stacked, or retract attempted without notes presented',
+    '35':'Operation incomplete due to power disconnection / interlock on ATM access door tripped',
+    '36':'Pick valve test not attempted because cassettes were installed',
+    '37':'Tamper Indicating service switched ON',
+    '38':'Tamper Indicating service switched OFF',
+    '39':'LVDT or associated circuitry malfunctioning',
+    '40':'Note parameters not configured due to NVRAM corruption or first operation since initial power-up',
+    '41':'Attempt to pick from cassette disabled for in-service replenishment',
+    '146':'SDC link failure'
+  },
+  TRANS_CODE: {
+    '0':'Dispense successful but exception condition encountered',
+    '1':'Less bills dispensed than requested',
+    '2':'No bills dispensed',
+    '3':'Faulty dispense — quantity unknown',
+    '4':'No bills dispensed or card not ejected before bills were dispensed',
+    '5':'Some/all bills not taken by cardholder and retracted into reject bin'
+  },
+  SUPPLY_STATUS: {'0':'No new status','1':'Sufficient bill supply','2':'Bills low','3':'Bills out'},
+  DIVERT_STATUS: {'1':'Divert bin NOT overfilled','4':'Divert bin IS overfilled'},
+  // Severity
+  CRITICAL_CODES: ['02','03','04','05','08','09','12','13','14','16','18','29','146'],
+  WARNING_CODES: ['01','06','07','10','11','15','17','19','28','30','32','33','39','40','41'],
+
+  getModuleSev(code) {
+    if (this.CRITICAL_CODES.includes(code)) return 'err';
+    if (this.WARNING_CODES.includes(code)) return 'warn';
+    if (code === '00') return 'ok';
+    return 'info';
+  },
+
+  decodeFullMessage(raw) {
+    // Format: *tttt*m*d*aa.a,M-bb,R-c or tttt*m*d*aa.a,M-bb,R-c
+    const clean = raw.trim().replace(/^\*/,'');
+    // Try parsing: tttt*m*d*aaaa,M-bb,R-ccccc
+    const re = /^(\d{1,4})\*(\d)\*([A-Za-z\\])\*([^,]+),M-(\d+),R-(.+)$/;
+    const m = clean.match(re);
+    if (!m) return null;
+    const [,tttt,msgType,device,transDev,moduleBB,supplyR] = m;
+    return this.buildDecoded(tttt, msgType, device, transDev, moduleBB, supplyR);
+  },
+
+  buildDecoded(tttt, msgType, device, transDev, moduleBB, supplyR) {
+    const d = device.toUpperCase();
+    const deviceName = this.DEVICES[d] || `Device ${d}`;
+    const msgTypeName = this.MSG_TYPE[msgType] || `Type ${msgType}`;
+    const moduleCode = moduleBB.replace(/^0+/,'') || '0';
+    const modulePad = moduleBB.padStart(2,'0');
+    const moduleSev = this.getModuleSev(modulePad);
+    const moduleDesc = this.MODULE_CODES[modulePad] || this.MODULE_CODES[moduleCode] || `Unknown code ${moduleBB}`;
+
+    // Decode transaction/device status (for dispenser E)
+    let transDecoded = [];
+    if (d === 'E' && transDev) {
+      const td = transDev.replace(/\./g,'');
+      const transCode = td[0] || '?';
+      const c1c2 = td.slice(1,3) || '00';
+      const c3c4 = td.slice(3,5) || '00';
+      const c5c6 = td.slice(5,7) || '00';
+      const c7c8 = td.slice(7,9) || '00';
+      transDecoded = [
+        {key:'Transaction Code', val:transCode, desc: this.TRANS_CODE[transCode] || `Code ${transCode}`, sev: transCode==='0'?'ok':['1'].includes(transCode)?'warn':'err'},
+        {key:'Cassette 1 bills dispensed', val:parseInt(c1c2,10).toString(), sev:'info'},
+        {key:'Cassette 2 bills dispensed', val:parseInt(c3c4,10).toString(), sev:'info'},
+        {key:'Cassette 3 bills dispensed', val:parseInt(c5c6,10).toString(), sev:'info'},
+        {key:'Cassette 4 bills dispensed', val:parseInt(c7c8,10).toString(), sev:'info'},
+      ];
+    }
+
+    // Decode supply status
+    let supplyDecoded = [];
+    if (supplyR) {
+      const s = supplyR;
+      const divert = s[0] || '?';
+      supplyDecoded = [
+        {key:'Divert bin', val:this.DIVERT_STATUS[divert]||`Code ${divert}`, sev: divert==='4'?'err':'ok'},
+        {key:'Cassette 1 supply', val:this.SUPPLY_STATUS[s[1]]||`Code ${s[1]}`, sev: s[1]==='3'?'err':s[1]==='2'?'warn':'ok'},
+        {key:'Cassette 2 supply', val:this.SUPPLY_STATUS[s[2]]||`Code ${s[2]}`, sev: s[2]==='3'?'err':s[2]==='2'?'warn':'ok'},
+        {key:'Cassette 3 supply', val:this.SUPPLY_STATUS[s[3]]||`Code ${s[3]}`, sev: s[3]==='3'?'err':s[3]==='2'?'warn':'ok'},
+        {key:'Cassette 4 supply', val:this.SUPPLY_STATUS[s[4]]||`Code ${s[4]}`, sev: s[4]==='3'?'err':s[4]==='2'?'warn':'ok'},
+      ];
+    }
+
+    return {tttt, msgType, msgTypeName, device:d, deviceName, transDev, moduleBB:modulePad, moduleDesc, moduleSev, transDecoded, supplyDecoded, supplyR, raw:''};
+  }
+};
+
+// ═══════════════════════════════════════════════════════════
+//  NDC PROTOCOL DECODER
+// ═══════════════════════════════════════════════════════════
+const NDC = {
+  DEVICES_PERIPH: ['Card Reader','Cash Dispenser','Receipt Printer','Journal Printer','Night Safe','Envelope Dep.','Doc Processor','Barcode Reader','EPP/Keypad','Sensor','Camera'],
+
+  // Device Identifier Graphic (DIG) — used by Solicited/Unsolicited Status messages
+  // (Class 1/2). Source: APTRA Advance NDC Reference Manual, Appendix E.
+  // Note: this is a *different* code space from the dispenser M-status table
+  // used by NCR_ERROR above — same letters mean different devices in each system.
+  DIG: {
+    'A':'Time-of-Day Clock','B':'Communications','C':'System Disk',
+    'D':'Magnetic Card Reader/Writer','E':'Cash Handler / Dispenser',
+    'F':'Envelope Depository','G':'Receipt Printer','H':'Journal Printer',
+    'K':'Night Safe Depository','L':'Encryptor','M':'Security Camera',
+    'N':'Door Access System','O':'Off-Line Flex Disk','P':'TI Bins (Alarms)',
+    'Q':'Cardholder Keyboard','R':'Operator Keyboard','S':'Cardholder Display',
+    'V':'Statement Printer','c':'EMV/CAM2 (flags hardware vs. data error)'
+  },
+  // Error Severity — common to Solicited Device Fault and Unsolicited Status messages
+  SEVERITY: {'0':'No Error','1':'Routine','2':'Warning','3':'Suspend — tamper suspected','4':'Fatal — device out of service'},
+  SUPPLIES_STATE: {'0':'No new state','1':'Good state','2':'Media low','3':'Media out','4':'Overfill condition'},
+  STATUS_DESCRIPTOR: {
+    '8':['Device Fault','An SST device is reporting abnormal status','err'],
+    '9':['Ready','Instruction completed successfully','ok'],
+    'A':['Command Reject','Illegal command/data received, or SST not in correct mode','err'],
+    'B':['Ready — Transaction Reply Completed',"Host's Transaction Reply (TREP) was processed successfully",'ok'],
+    'C':['Specific Command Reject','Message rejected — authentication failure, or specific-reject option set','err'],
+    'F':['Terminal State','Response to a request for supply counters, config, or date/time','info'],
+  },
+  // EMVCo tag dictionary (public spec — not NCR-specific). Used to decode the
+  // EMV chip-data block embedded inside Transaction Request / Status messages.
+  EMV_TAGS: {
+    '84':'AID (Application ID)','9F33':'Terminal Capabilities','57':'Track 2 Equiv. Data',
+    '5A':'PAN','9F26':'Application Cryptogram','9F10':'Issuer Application Data','82':'AIP',
+    '9F36':'ATC (txn counter)','9F1E':'IFD Serial No.','9A':'Transaction Date','9C':'Transaction Type',
+    '9F1A':'Terminal Country','5F2A':'Currency Code','5F34':'PAN Seq. No.','9F37':'Unpredictable No.',
+    '95':'TVR (Terminal Verif. Results)','9F02':'Amount Authorised','8E':'CVM List','9F34':'CVM Result',
+    '9F27':'Cryptogram Info Data (CID)','9F03':'Amount Other'
+  },
+  EMV_TXN_TYPES: {'00':'Goods/Services','01':'Cash Withdrawal','09':'Goods + Cashback','20':'Refund','30':'Balance Inquiry'},
+  EMV_AID_PREFIXES: ['A0000000031010','A0000000032010','A0000000034010','A0000000038010','A0000000041010','A0000000043060','A0000000046000','A0000000651010','A000000333010101','A000000333010102'],
+
+  decodePeriphBitmap(bits) {
+    return NDC.DEVICES_PERIPH.map((d,i) => ({name:d, ok: bits[i]==='1'}));
+  },
+
+  decodeMsg(raw, forcedDir) {
+    // NDC format: HH:MM:SS.mmm ... #NNNN ... [cls\x1cfields]
+    const lineMatch = raw.match(/(\d{2}:\d{2}:\d{2}[.,]\d{2,3}).*?#(\d{4}).*?\[(.+)\]/);
+    if (!lineMatch) return null;
+    const [,time,seq,msg] = lineMatch;
+    const fs = msg.split('\x1c');
+    const cls = fs[0];
+    let dir = forcedDir || 'unknown';
+    let decoded;
+
+    if (cls==='10') { dir='host'; decoded=NDC.cls10(fs); }
+    else if (cls==='11') { dir='atm'; decoded=NDC.cls11(fs,msg); }
+    else if (cls==='12') { dir='atm'; decoded=NDC.cls12(fs); }
+    else if (cls==='22') { dir='atm'; decoded=NDC.cls22(fs); }
+    else if (cls==='23') { dir='atm'; decoded=NDC.cls23(fs); }
+    else if (cls==='30') { dir='host'; decoded=NDC.cls30(fs); }
+    else if (cls==='80') { dir='host'; decoded=NDC.cls80(fs); }
+    else decoded = {name:`Class ${cls}`, desc:'', sev:'info', details:[]};
+
+    // Any message can carry an embedded EMV chip-data TLV block (a vendor/EMV-ICC
+    // extension layered on top of the base NDC field layout) — decode it if present,
+    // regardless of which class/sub-class carried it.
+    const emvFields = NDC.findEMVBlock(msg);
+    if (emvFields && decoded.details) {
+      decoded.details = [...decoded.details, ['—','EMV chip data (EMVCo tags)'], ...emvFields];
+    }
+
+    // Try to decode inline error status from any message
+    const errMatch = msg.match(/\*?(\d{1,4})\*([12])\*([A-Z])\*([^,\x1c]+),M-(\d+),R-([0-9]+)/);
+    if (errMatch) {
+      const modulePad = errMatch[5].padStart(2,'0');
+      if (modulePad !== '00') { // M-00 = no error, don't attach as errorStatus
+        decoded.errorStatus = NCR_ERROR.buildDecoded(errMatch[1],errMatch[2],errMatch[3],errMatch[4],errMatch[5],errMatch[6]);
+        decoded.errorStatus.raw = errMatch[0];
+        if (decoded.sev !== 'err') decoded.sev = NCR_ERROR.getModuleSev(modulePad);
+      }
+    }
+
+    return {time,seq,cls,dir,raw:msg,...decoded};
+  },
+
+  cls11(fs, fullMsg) {
+    // NDC Class 1 / Sub-Class 1 — Transaction Request. Two shapes share this class:
+    //  (a) the full Transaction Request (sent on card insert, carries Track 2/PIN/etc.)
+    //  (b) the short "Transaction Request in Reply to an Interactive Transaction
+    //      Response" (sent mid-session, mostly empty fields + a MAC).
+    // Field layout per APTRA Advance NDC Reference Manual, Ch.9 "Terminal to
+    // Central Messages": b+c FS d FS FS e FS f+g FS h FS i FS j FS k FS l FS m FS n ...
+    const luno = fs[1]||'';
+    const tvn = fs[3]||'';
+    const fg = fs[4]||'';
+    const topReceipt = fg[0]||'';
+    const coordNum = fg.slice(1)||'';
+    const details = [['LUNO (Terminal)',luno],['Time Variant No.',tvn],['Coordination No.',coordNum||'(none)']];
+
+    const track2 = fs[5]||'';
+    const isFullRequest = track2.length > 0;
+    let name, desc, sev='info';
+
+    if (isFullRequest) {
+      name = 'Transaction Request';
+      desc = 'Card inserted — ATM sending card/EMV data to host for authorisation';
+      const opCode = fs[7]||'';
+      const amount = fs[8]||'';
+      const pin = fs[9]||'';
+      details.push(['Track 2 Data', /^\*+$/.test(track2.replace(/^\*/,'')) ? '(masked by source log)' : track2]);
+      if (opCode) details.push(['Operation Code',opCode]);
+      if (amount) {
+        const n=parseInt(amount,10);
+        details.push(['Amount Entered', isNaN(n) ? amount : `${(n/100).toFixed(2)} (raw: ${amount})`]);
+      }
+      details.push(['PIN Buffer', pin ? 'present (encrypted — masked)' : 'not present']);
+    } else {
+      name = 'Transaction Request (reply to ITR)';
+      desc = "Short reply to a host Interactive Transaction Response (ITR)";
+      const buf = fs[10]||'';
+      details.push(['Gen. Purpose Buffer B', buf || '(empty)']);
+      if (buf==='E') details.push(['Note',"'E' = Cancel key, per spec — or an FDK code defined by your FIT for this ITR step; worth confirming against the state table if unexpected"]);
+      else if (buf==='T') details.push(['Note',"'T' = SST timed out waiting for the cardholder"]);
+      const mac = fs[fs.length-1];
+      if (mac && mac!==buf && mac!=='') details.push(['MAC Data',mac]);
+    }
+    return {name,desc,sev,details};
+  },
+
+  // Scan a raw message for an embedded EMV chip-data TLV block. This data isn't
+  // part of the base NDC field layout described in this manual (NCR defers to the
+  // separate "EMV Integrated Circuit Card (ICC) Reference Manual" for it) — we
+  // detect it heuristically by looking for a tag-84 (AID) value matching a known
+  // card-scheme prefix, then walk forward as TLV from there.
+  findEMVBlock(raw) {
+    let idx=-1;
+    for (const p of NDC.EMV_AID_PREFIXES) {
+      const m = raw.indexOf(p);
+      if (m>=4 && raw.slice(m-4,m-2)==='84') { idx=m-4; break; }
+    }
+    if (idx<0) return null;
+    // The EMV block is encoded as printable hex text; bound the scan to the
+    // contiguous hex run so we can't wander into the next \x1c/\x1d-delimited
+    // field (e.g. a trailing MAC) and misparse it as more TLV data.
+    let end=idx;
+    while (end<raw.length && /[0-9A-Fa-f*]/.test(raw[end])) end++;
+    return NDC.parseEMVTLV(raw.slice(idx,end));
+  },
+
+  parseEMVTLV(hex) {
+    const TWO_BYTE = ['9F','5F'];
+    let i=0, out=[]; const n=hex.length; let guard=0;
+    while (i<n-1 && guard<40) {
+      guard++;
+      const pre = hex.slice(i,i+2);
+      let tag;
+      if (TWO_BYTE.includes(pre)) { tag=hex.slice(i,i+4); i+=4; } else { tag=pre; i+=2; }
+      if (i+2>n) break;
+      const len = parseInt(hex.slice(i,i+2),16);
+      if (isNaN(len) || len>40 || len<0) break; // not real TLV — bail rather than guess
+      i+=2;
+      const val = hex.slice(i, i+len*2);
+      if (val.length < len*2) break; // truncated
+      i += len*2;
+      let display = val;
+      if (/^\*+$/.test(val)) display='(masked by source log)';
+      else if (tag==='9C') display = `${val} (${NDC.EMV_TXN_TYPES[val]||'unrecognised'})`;
+      else if (tag==='9F02'||tag==='9F03') { const a=parseInt(val,10); display = isNaN(a)?val:(a/100).toFixed(2); }
+      out.push([NDC.EMV_TAGS[tag]||`Tag ${tag}`, display]);
+    }
+    return out.length ? out : null;
+  },
+
+  cls10(fs) {
+    const c=fs[3];
+    const M={
+      '1':['Go In-Service','ATM authorized for customer transactions','ok'],
+      '2':['Download Start','Begin configuration download sequence','info'],
+      '3':['Config ACK','Host acknowledges configuration','info'],
+      '5':['Request Config ID','Host requests terminal config checksum','info'],
+      '7':['Extended Status','Request full device status report','info'],
+      '42':['Encryption Key Download','Sending PIN encryption key data','warn'],
+      '71':['State Table Block','NDC state machine table download','info'],
+      '72':['Screen Block','Screen definition download','info'],
+      '73':['FIT / Go Ready','FIT table or terminal go-ready command','info'],
+      '74':['EMV Config Block','EMV terminal configuration','info'],
+      '75':['Config Extension','Extended configuration block','info'],
+      '77':['Camera / Media Config','Camera and media file configuration','info']
+    };
+    const [name,desc,sev]=M[c]||[`Host Command ${c}`,'Host command','info'];
+    return {name,desc,sev,details:[['Command',c],['Direction','Host → ATM']]};
+  },
+
+  cls12(fs) {
+    const tid=fs[1], s=fs[3]||'';
+    let name,desc,sev='info',details=[['Terminal ID',tid]];
+    if (s==='P20'){name='In-Service';desc='ATM ready for customers';sev='ok';}
+    else if (s==='P21'){name='Startup / Supervisor Mode';desc='ATM powered on, entering supervisor mode';sev='info';}
+    else if (s.startsWith('R04')){name='Out of Service – Fault';desc='Hardware fault detected; ATM taken offline';sev='err';}
+    else if (s.startsWith('R09')){name='Reset / Restart';desc='ATM initiating restart sequence';sev='warn';}
+    else if (s.startsWith('R03')){name='Out of Service – Supervisor';desc='Manually placed out of service';sev='warn';}
+    else if (s.startsWith('P1')){
+      const bits=s.slice(1);
+      const devs=NDC.decodePeriphBitmap(bits);
+      const ok=devs.filter(d=>d.ok).map(d=>d.name);
+      const bad=devs.filter(d=>!d.ok).map(d=>d.name);
+      name='Peripheral Status Update';
+      desc=bad.length?`⚠ Offline: ${bad.join(', ')}`:`All devices online`;
+      sev=bad.length?'warn':'info';
+      details.push(['Online',ok.join(', ')||'none']);
+      if(bad.length) details.push(['Offline ⚠',bad.join(', ')]);
+      details.push(['Bitmap',bits]);
+    } else if (NDC.DIG[s[0]] && s.length===2) {
+      // Unsolicited Status Message (Class 1/Sub-Class 2): e1=DIG, e2=Transaction/Device
+      // Status. Remaining fields (severity/diagnostic/supplies) follow as fs[4..6].
+      const dig=s[0], devStat=s[1];
+      name=`Unsolicited Status: ${NDC.DIG[dig]}`;
+      desc = devStat==='0' ? 'No transaction exception — check other fields for severity/supplies changes' : `Device status code '${devStat}'`+(!/[0-4]|7/.test(devStat) ? " (not in base NDC spec — likely an EMV/CAM2 extension code; see EMV ICC Reference Manual)" : '');
+      details.push(['Device (DIG)',NDC.DIG[dig]],['Transaction/Device Status',devStat]);
+      const sevCode=fs[4];
+      if (sevCode && NDC.SEVERITY[sevCode]) {
+        details.push(['Error Severity',`${sevCode} — ${NDC.SEVERITY[sevCode]}`]);
+        sev = sevCode>='3' ? 'err' : sevCode==='2' ? 'warn' : 'info';
+      }
+      const diag=fs[5];
+      if (diag) details.push(['M-Status',diag.slice(0,2)],['M-Data (hex)',diag.slice(2)||'(none)']);
+      const supplies=fs[6];
+      if (supplies) details.push(['Supplies Status',`${supplies} — ${NDC.SUPPLIES_STATE[supplies]||'unrecognised'}`]);
+    } else {
+      name=`State ${s}`;desc='Terminal state message';sev='info';
+    }
+    details.unshift(['State Code',s]);
+    return {name,desc,sev,details};
+  },
+
+  cls22(fs) {
+    const tid=fs[1], code=fs[3]||'';
+    const details=[['Terminal ID',tid]];
+    if (code==='F') return NDC.cls22F(fs.slice(4), details, tid);
+    const entry = NDC.STATUS_DESCRIPTOR[code[0]];
+    if (entry) {
+      const [name,desc,sev]=entry;
+      return {name,desc,sev,details};
+    }
+    return {name:`Data (${code})`,desc:'ATM data message',sev:'info',details};
+  },
+
+  cls22F(subs, base, tid) {
+    const details=[...base];
+    const names=[];
+    let sev='ok';
+    for (const sf of subs) {
+      if (!sf) continue;
+      const code=sf[0], rest=sf.slice(1);
+      if (code==='H') {
+        names.push('HW Status');
+        const parts=sf.split('\x1d');
+        details.push(['Block','H – Hardware Configuration']);
+        for (const p of parts.slice(1)) {
+          const k=p[0],v=p.slice(1);
+          const km={'B':'HW Config Bits','C':'Sensor Status','D':'Dispenser Status','E':'Printer Status','G':'Card Reader Status','H':'EPP/Keypad Status','L':'Cash Handler Status','M':'Module Info','O':'Other Devices','P':'Peripheral Config','Q':'Unit ID','S':'Security Module','[':'Extended Status'};
+          if (km[k]) details.push([km[k],v]);
+        }
+        const ver=rest.match(/A(\w{4})/);
+        if (ver) details.push(['Software Version','A'+ver[1]]);
+      } else if (code==='I') {
+        names.push('Card Reader');
+        details.push(['Block','I – Card Reader / EMV Status']);
+        const parts=sf.split('\x1d');
+        for (const p of parts.slice(1)){
+          const k=p[0],v=p.slice(1);
+          const km={'E':'EMV Reader Status','G':'ICC Status','H':'Mag Stripe Status','M':'Card Present'};
+          if(km[k]) details.push([km[k],v]);
+        }
+      } else if (code==='J') {
+        names.push('Cash Status');
+        details.push(['Block','J – Cash Unit / Note Status']);
+        const parts=sf.split('\x1d');
+        for (const p of parts.slice(1)){
+          const k=p[0],v=p.slice(1);
+          const km={'B':'Cassette Status','C':'Reject Bin','D':'Dispenser','E':'Note Count','G':'Retract Bin','H':'Low Cash Thresh','L':'Cassette Level','M':'Notes Remaining','O':'Out of Cash','Q':'Currency'};
+          if(km[k]) details.push([km[k]||k,v]);
+        }
+      } else if (code==='K') {
+        names.push('Printer');
+        details.push(['Block','K – Printer Status']);
+        details.push(['Config',sf.slice(2)]);
+      } else if (code==='L') {
+        names.push('Terminal ID');
+        details.push(['Block','L – Terminal Identification']);
+        const parts=sf.split('\x1c');
+        if (parts[1]) details.push(['SW Build',parts[1].slice(2)]);
+        if (parts[2]&&parts[2][0]==='B') details.push(['ATM Serial No.',parts[2].slice(1)]);
+      } else if (code==='M') {
+        names.push('Cassette Denom');
+        details.push(['Block','M – Cassette Denomination Config']);
+        details.push(['Denomination Data',sf.slice(2)]);
+      } else if (code==='7') {
+        names.push('Note Counts');
+        details.push(['Block','7 – Cassette Note Counts']);
+        const parts=sf.split('\x1d');
+        for (const p of parts){
+          if(p[0]==='A') details.push(['Config',p.slice(1)]);
+          if(p[0]==='B') details.push(['Cumulative Count',p.slice(1)]);
+          if(p[0]==='C') details.push(['Cassette Detail',p.slice(1)]);
+          if(p[0]==='G') details.push(['Good Dispense',p.slice(1)]);
+        }
+      } else if (code==='1') {
+        names.push('Extended Status');
+        details.push(['Block','1 – Extended Device Status']);
+        details.push(['Data',sf.slice(2)]);
+      }
+    }
+    if(sev==='ok'&&names.length===0) sev='info';
+    return {name:'Status Report'+(names.length?': '+names.join(', '):''),desc:'Multi-block device status',sev,details};
+  },
+
+  cls23(fs) {
+    return {name:'Config ID Response',desc:`Checksum: ${fs[4]||''}`,sev:'info',
+      details:[['Terminal ID',fs[1]],['Sub-Code',fs[3]],['Config CRC',fs[4]||'']]};
+  },
+
+  cls30(fs) {
+    const t=fs[3];
+    const M={
+      '11':['Screen / FIT Data','Screen definitions and media (FIT) assignments','info'],
+      '12':['State Table','NDC state machine — defines ATM transaction logic','info'],
+      '14':['Date/Time','Time synchronization','info'],
+      '15':['Camera/Sensor Config','Camera mapping and sensor config','info'],
+      '16':['State Command','Command ATM state transition','info'],
+      '17':['Clock Set','Set ATM real-time clock','info'],
+      '18':['FIT Table','Financial Institution Table download','info'],
+      '1A':['Customization Data','Terminal hardware customization params','info'],
+      '1B':['Fitness Thresholds','Peripheral fitness/health thresholds','info'],
+      '1C':['Date/Time Sync','Synchronize ATM clock with host time','info'],
+      '42':['Encryption Key','PIN key data download','warn'],
+      '45':['Extended Key','Extended encryption key block','warn'],
+    };
+    const [name,desc,sev]=M[t]||[`Config Type ${t}`,'Host config download','info'];
+    const details=[['Type Code',t],['Description',desc]];
+    if (t==='1C'&&fs[4]) {
+      const d=fs[4];
+      if (d.length>=10) details.push(['Sync Time',`20${d.slice(0,2)}-${d.slice(2,4)}-${d.slice(4,6)} ${d.slice(6,8)}:${d.slice(8,10)}`]);
+    }
+    if (t==='16'&&fs[4]) {
+      const sm={'0003':'Go In-Service','0004':'Go Out-of-Service','0005':'Supervisor Override','0006':'Return to Service'};
+      details.push(['Command',sm[fs[4]]||fs[4]]);
+    }
+    if (t==='12') {
+      const states=fs.slice(4).filter(f=>f&&f.match(/^\d{3}/));
+      details.push(['States in Block',states.length]);
+    }
+    return {name,desc,sev,details};
+  },
+
+  cls80(fs) {
+    const seq=fs[2];
+    const seqM={'1':'Currency / App Codes','2':'Card Profile Config','4':'Tag / DOL Config','5':'AID Table'};
+    const seqName=seqM[seq]||`Seq ${seq}`;
+    const details=[['Sequence',seq],['Content',seqName]];
+    const AIDS={
+      'A0000000031010':'VISA','A0000000032010':'Visa Electron','A0000000034010':'Visa Plus',
+      'A0000000038010':'Visa Plus ATM','A0000000041010':'Mastercard','A0000000043060':'Maestro',
+      'A0000000046000':'Cirrus','A000000333010101':'UnionPay Debit','A000000333010102':'UnionPay Credit',
+      'A000000333010103':'UnionPay Quasi-Credit','A000000333010106':'UnionPay e-Cash',
+      'A000000742101009':'CSS Debit (Local)','A0000000651010':'JCB'
+    };
+    if (seq==='5') {
+      const aidHits=[];
+      for (const f of fs.slice(3)) {
+        for (const [aid,name] of Object.entries(AIDS)) {
+          if (f.includes(aid) && !aidHits.includes(name)) aidHits.push(name);
+        }
+      }
+      if (aidHits.length) details.push(['AIDs',aidHits.join(', ')]);
+    }
+    return {name:`EMV Config – ${seqName}`,desc:'EMV terminal config from host',sev:'info',details};
+  }
+};
+
+// ═══════════════════════════════════════════════════════════
+//  EJ (ELECTRONIC JOURNAL) — DEPOSIT TRANSACTION PARSER
+// ═══════════════════════════════════════════════════════════
+// EJ journals are free-text, not field-delimited like NDC messages, so this
+// works by segmenting on "TRANSACTION END" and pattern-matching known line
+// shapes within each segment. Note-acceptor diagnostic codes (the "M-bb, R-c"
+// style line seen here) use a different device/charset than the cash
+// dispenser table in NCR_ERROR, so we surface them as raw values rather than
+// claiming a decode we can't verify without the relevant vendor manual.
+const EJ = {
+  extract(text, fname) {
+    const blocks = EJ.splitBlocks(text);
+    const deposits = [], withdrawals = [];
+    for (const lines of blocks) {
+      const blockText = lines.join('\n');
+      if (/NOTES (INSERTED|ACCEPTED|ENCASHED)|DEPOSIT ACTIVATED/i.test(blockText)) {
+        deposits.push(EJ.parseDeposit(lines, blockText, fname));
+      } else if (/CASH DISPENSE|NOTES DISPENSED|CARDLESS TRANSACTION START|TAP (WITHDRAWAL|DISPENSE)|QR DISPENSE|DISPENSE OK|CASH WITHDRAWAL/i.test(blockText)) {
+        withdrawals.push(EJ.parseWithdrawal(lines, blockText, fname));
+      }
+    }
+    return { deposits, withdrawals };
+  },
+
+  splitBlocks(text) {
+    // Normalise ejdata format: ESC[020t (\x1b[020t) is the line separator
+    // Also strip \r carriage returns and replace ESC sequences with newlines
+    text = text
+      .replace(/\x1b\[020t/g, '\n')   // ESC[020t → newline
+      .replace(/\r/g, '\n')            // \r → newline
+      .replace(/\n{3,}/g, '\n\n');     // collapse excessive blank lines
+
+    const lines = text.split('\n');
+    const blocks=[]; let cur=[];
+
+    for (const line of lines) {
+      const trim = line.trim();
+      // New block starts at TRANSACTION START marker line
+      if (/\*TRANSACTION START\*/i.test(trim)) {
+        if (cur.some(l => l.trim())) blocks.push(cur);
+        cur = [line];
+        continue;
+      }
+      cur.push(line);
+      if (/TRANSACTION END/i.test(trim)) {
+        blocks.push(cur); cur = [];
+      }
+    }
+    if (cur.some(l => l.trim())) blocks.push(cur);
+    return blocks;
+  },
+
+  parseDeposit(lines, text, fname) {
+    const one = (re) => { const m=text.match(re); return m?m[1]:null; };
+    const all = (re) => [...text.matchAll(re)].map(m=>m[1]);
+
+    const markers = [...text.matchAll(/\*(\d+)\*(\d{2}\/\d{2}\/\d{4})\*(\d{2}:\d{2})\*/g)];
+    const date = markers[0] ? markers[0][2] : '';
+    const startTime = markers[0] ? markers[0][3] : (one(/(\d{2}:\d{2}:\d{2})/)||'??:??');
+    const endMatch = text.match(/(\d{2}:\d{2}:\d{2})\s*TRANSACTION END/i);
+    const endTime = endMatch ? endMatch[1] : (markers.length?markers[markers.length-1][3]:'');
+    const complete = /TRANSACTION END/i.test(text);
+
+    const isCardless = /CARDLESS TRANSACTION START/i.test(text);
+    const cardNo = one(/CARD NO:\s*(\S+)/i);
+    const tranIds = all(/TRAN\.ID\s+(\d+)/gi);
+    const respCodes = all(/RESPONSE CODE\s+(\d+)/gi);
+
+    const insertedCount = one(/NOTES ACCEPTED\s*[=≈]\s*(\d+)/i);
+    // Parse each denom line e.g. "USD50X1", "KHR50000X4"
+    const insertedDenomRaw = [...text.matchAll(/\b([A-Z]{3})(\d+)X(\d+)\b/gi)].map(m=>({
+      currency: m[1].toUpperCase(), denom: parseInt(m[2],10), count: parseInt(m[3],10),
+      label: m[0].toUpperCase()
+    }));
+    const insertedDenoms = insertedDenomRaw.map(d=>d.label);
+    const insertedTotal = one(/TOTAL\s*[=≈]\s*([A-Z]{3}[\d,]+)/i);
+
+    // Map deposited notes to cassettes based on fixed cassette config
+    // CASS1=$100, CASS2=៛20000, CASS3=$50, CASS4=៛50000, CASS5=deposit-only (rest)
+    const DENOM_TO_CASS = { 'USD100':1, 'KHR20000':2, 'USD50':3, 'KHR50000':4 };
+    const txnCassettes = {}; // CASS1..CASS5 → { currency, denom, count, value }
+    for (const d of insertedDenomRaw) {
+      const key = d.currency + d.denom;
+      const cassNum = DENOM_TO_CASS[key] || 5; // anything else goes to CASS5
+      const cassName = 'CASS' + cassNum;
+      if (!txnCassettes[cassName])
+        txnCassettes[cassName] = { currency: d.currency, denom: d.denom, count: 0, value: 0 };
+      txnCassettes[cassName].count += d.count;
+      txnCassettes[cassName].value += d.count * d.denom;
+    }
+
+    const validation = {esc:one(/ESC:\s*(\d+)/i), val:one(/VAL:\s*(\d+)/i), ref:one(/REF:\s*(\d+)/i), rejects:one(/REJECTS:\s*(\d+)/i)};
+    const opOk = /OPERATION OK/i.test(text);
+    const diagMatch = text.match(/\*(\d+)\*([0-9])\*(.)\*([\d.]+),\s*M-(\d+),\s*R-([0-9]+)/);
+    const diag = diagMatch ? {seq:diagMatch[1],code:diagMatch[2],dev:diagMatch[3],sevDigit:diagMatch[4],mStatus:diagMatch[5],rCode:diagMatch[6]} : null;
+
+    const serialBlock = text.match(/CAT4 SERIAL NUMBERS:\s*\n([\s\S]*?)(?:\n\s*\n|\n\d{2}:\d{2}:\d{2}\*|$)/i);
+    const serials = serialBlock ? serialBlock[1].split('\n').map(s=>s.trim()).filter(Boolean) : [];
+
+    const encashIdx = lines.findIndex(l=>/NOTES ENCASHED/i.test(l));
+    const groups = encashIdx>=0 ? EJ.parseEncashTable(lines, encashIdx+1) : [];
+
+    const acceptedByCurrency={};
+    let retract=0, reject=0, cntrfeit=0;
+    for (const g of groups) {
+      const cassCols = g.cols.filter(c=>/^CASS/i.test(c));
+      for (const row of g.rows) {
+        const m = row.label.match(/^([A-Z]{3})(\d+)$/);
+        if (!m) continue;
+        const [,cur,faceStr]=m, face=parseInt(faceStr,10);
+        for (const c of cassCols) {
+          const cnt = row.values[c]||0;
+          if (cnt) acceptedByCurrency[cur]=(acceptedByCurrency[cur]||0)+cnt*face;
+        }
+      }
+      if (g.totals) {
+        const retCol=g.cols.find(c=>c.toUpperCase()==='RETRACT');
+        const rejCol=g.cols.find(c=>c.toUpperCase()==='REJECT');
+        const cntCol=g.cols.find(c=>c.toUpperCase()==='CNTRFEIT');
+        if (retCol) retract+=g.totals.values[retCol]||0;
+        if (rejCol) reject+=g.totals.values[rejCol]||0;
+        if (cntCol) cntrfeit+=g.totals.values[cntCol]||0;
+      }
+    }
+
+    let verdict='ok', verdictLabel='Completed';
+    if (!complete) { verdict='err'; verdictLabel='Incomplete — log ended mid-transaction'; }
+    else if (diag && !opOk) { verdict='err'; verdictLabel='Note-acceptor diagnostic reported a non-OK status'; }
+    else if (reject>0 || cntrfeit>0 || retract>0) { verdict='warn'; verdictLabel='Completed with exceptions (see reject/retract/counterfeit counts)'; }
+    else if (encashIdx<0) { verdict='warn'; verdictLabel='No final encashment breakdown found — may have been cancelled before confirming'; }
+
+    return {fname, date, startTime, endTime, complete, isCardless, cardNo, tranIds, respCodes,
+      insertedCount, insertedDenoms, insertedTotal, validation, opOk, diag,
+      serialCount: serials.length, serials, encashGroups: groups, txnCassettes,
+      acceptedByCurrency, retract, reject, cntrfeit, verdict, verdictLabel, raw: text};
+  },
+
+  parseWithdrawal(lines, text, fname) {
+    const one = (re) => { const m=text.match(re); return m?m[1]:null; };
+    const all = (re) => [...text.matchAll(re)].map(m=>m[1]);
+
+    const markers = [...text.matchAll(/\*(\d+)\*(\d{2}\/\d{2}\/\d{4})\*(\d{2}:\d{2})\*/g)];
+    const date = markers[0] ? markers[0][2] : '';
+    const startTime = markers[0] ? markers[0][3] : (one(/(\d{2}:\d{2}:\d{2})/)||'??:??');
+    const endMatch = text.match(/(\d{2}:\d{2}:\d{2})\s*TRANSACTION END/i);
+    const endTime = endMatch ? endMatch[1] : (markers.length ? markers[markers.length-1][3] : '');
+    const complete = /TRANSACTION END/i.test(text);
+
+    const isCardless = /CARDLESS TRANSACTION START|TAP WITHDRAWAL|QR DISPENSE/i.test(text);
+
+    // Card number — ejdata format: "CARD: 493455XXXXXX9118 1"  or standard "CARD NO: ..."
+    const cardNo = one(/CARD(?:\s+NO)?:\s*([\dX*]+)/i);
+
+    // Transaction IDs — ejdata uses UTRNNO, standard uses TRAN.ID
+    const tranIds = [
+      ...all(/TRAN[.\s]ID\s+(\d+)/gi),
+      ...all(/UTRNNO:\s*(\d+)/gi)
+    ].filter((v,i,a)=>a.indexOf(v)===i);
+
+    // Response codes — ejdata uses "RESP: 921", standard uses "RESPONSE CODE n"
+    const respCodes = [
+      ...all(/RESPONSE CODE\s*:?\s*(\d+)/gi),
+      ...all(/RESP:\s*(\d+)/gi)
+    ].filter((v,i,a)=>a.indexOf(v)===i);
+
+    // Auth code
+    const authCode = one(/AUTH\.CODE:\s*(\w+)/i);
+
+    // Host response message (ejdata: "CANNOT PROCESS TRANSACTION" etc)
+    const hostMsg = one(/RESP:\s*\d+\s*\n([^\n]+)/i) || one(/(CANNOT PROCESS TRANSACTION|APPROVED|DECLINED|INSUFFICIENT FUNDS)/i);
+
+    // OPCODE (ejdata: "OPCODE = AAA BBBB")
+    const opcode = one(/OPCODE\s*=\s*([A-Z0-9 ]+)/i);
+
+    // ICC / EMV info
+    const iccT = one(/ATR RECEIVED\s+(T=[0-9])/i);
+    const genac1 = one(/GENAC 1\s*:\s*(\w+)/i);
+    const genac2 = one(/GENAC 2\s*:\s*(\w+)/i);
+
+    // Amount parsing — priority order:
+    // 1. "WITHDRAWAL  20,000.00  KHR" or "WITHDRAWAL  $100.00" — most reliable, this txn's amount
+    // 2. Last "AMOUNT: n CUR" line (avoid picking up 0.00 from earlier receipt blocks)
+    let amountCurrency = '', amountValue = '';
+
+    // Try WITHDRAWAL line first (most specific to actual dispensed amount)
+    const wdMatch =
+      text.match(/WITHDRAWAL\s+([\d,]+\.?\d*)\s+([A-Z]{3})\b/i)   // "20,000.00 KHR"
+      || text.match(/WITHDRAWAL\s+([A-Z]{3})\s*([\d,]+\.?\d*)/i)   // "KHR 20000"
+      || text.match(/WITHDRAWAL\s+\$?([\d,.]+)/i);                  // "$100.00" or bare
+
+    if (wdMatch) {
+      const g1 = wdMatch[1]||'', g2 = wdMatch[2]||'';
+      if (/^\d/.test(g1) && /^[A-Z]{3}$/i.test(g2)) { amountValue=g1; amountCurrency=g2.toUpperCase(); }
+      else if (/^[A-Z]{3}$/i.test(g1) && g2)         { amountCurrency=g1.toUpperCase(); amountValue=g2; }
+      else                                             { amountValue=g1; amountCurrency=''; }
+    }
+
+    // If no WITHDRAWAL line, find ALL AMOUNT: lines and use the LAST non-zero one
+    if (!amountValue || parseFloat(amountValue.replace(/,/g,''))===0) {
+      const amtMatches = [...text.matchAll(/AMOUNT:\s*([\d,]+\.?\d*)\s+([A-Z]{3})\b/gi)];
+      // Find last non-zero amount
+      for (let i = amtMatches.length-1; i >= 0; i--) {
+        const val = amtMatches[i][1], cur = amtMatches[i][2].toUpperCase();
+        if (parseFloat(val.replace(/,/g,'')) > 0) { amountValue=val; amountCurrency=cur; break; }
+      }
+      // If all zero, still use last one
+      if (!amountValue && amtMatches.length) {
+        amountValue = amtMatches[amtMatches.length-1][1];
+        amountCurrency = amtMatches[amtMatches.length-1][2].toUpperCase();
+      }
+      // Also try "AMOUNT: USD 50.00" format
+      if (!amountValue) {
+        const amtCurFirst = [...text.matchAll(/AMOUNT:\s*([A-Z]{3})\s*([\d,]+\.?\d*)/gi)];
+        if (amtCurFirst.length) {
+          const last = amtCurFirst[amtCurFirst.length-1];
+          amountCurrency = last[1].toUpperCase(); amountValue = last[2];
+        }
+      }
+    }
+
+    const amount = amountValue ? { currency: amountCurrency, value: amountValue } : null;
+
+    // ── NOTES PRESENTED n,n,n,n,n,n,n ─────────────────────────
+    // Each position maps to TYPE1, TYPE2, ... TYPEn in order.
+    // This is the ACTUAL notes dispensed THIS transaction per cassette.
+    const notesPresentedMatch = text.match(/NOTES PRESENTED\s+([\d,\s]+)/i);
+    const notesPresentedCounts = notesPresentedMatch
+      ? notesPresentedMatch[1].trim().split(/[,\s]+/).map(v => parseInt(v,10)||0)
+      : [];
+    const notesPresentedTotal = notesPresentedCounts.reduce((s,v)=>s+v, 0);
+
+    // ── Parse CASH TOTAL table ──────────────────────────────────
+    // Header: "CASH TOTAL   TYPE1  TYPE2  TYPE3  TYPE4"
+    // Rows:   DENOMINATION / DISPENSED / REJECTED / REMAINING
+    // DENOMINATION gives the face value per TYPE slot.
+    // DISPENSED is cumulative — we do NOT use it for per-txn count.
+    // Per-txn count comes from NOTES PRESENTED above.
+    const cassetteSummary = {};  // key = TYPE1..TYPEn, only non-zero dispensed
+
+    // Build a map of typeName → denomination from all CASH TOTAL tables
+    const denomByType = {};   // e.g. { TYPE1: 100, TYPE2: 20000, ... }
+    const rejectsByType = {}; // cumulative rejects per type (from REJECTED row)
+
+    for (let li = 0; li < lines.length; li++) {
+      const hdrMatch = lines[li].match(/CASH\s+TOTAL\s+((?:TYPE\d+\s*)+)/i);
+      if (!hdrMatch) continue;
+      const typeNames = hdrMatch[1].trim().split(/\s+/);
+
+      let denomRow = null, rejectedRow = null;
+      for (let ri = li+1; ri < Math.min(li+10, lines.length); ri++) {
+        const parts = lines[ri].trim().split(/\s+/).filter(Boolean);
+        if (!parts.length) continue;
+        const label = parts[0].toUpperCase();
+        const vals = parts.slice(1).map(v => parseInt(v,10)||0);
+        if (label === 'DENOMINATION') denomRow = vals;
+        else if (label === 'REJECTED') rejectedRow = vals;
+      }
+      if (!denomRow) continue;
+
+      typeNames.forEach((typeName, idx) => {
+        const denom = denomRow[idx] || 0;
+        if (denom) denomByType[typeName] = denom;
+        if (rejectedRow) rejectsByType[typeName] = (rejectsByType[typeName]||0) + (rejectedRow[idx]||0);
+      });
+    }
+
+    // Now build cassetteSummary from NOTES PRESENTED counts + denomByType
+    // TYPE1=index 0, TYPE2=index 1, ...
+    notesPresentedCounts.forEach((count, idx) => {
+      if (count === 0) return;  // ← only show cassettes with actual dispensed notes
+      const typeName = 'TYPE' + (idx + 1);
+      const denom = denomByType[typeName] || 0;
+      cassetteSummary[typeName] = {
+        notes: denom ? [{ denom, count, currency:'' }] : [],
+        totalCount: count,
+        totalValue: count * denom,
+        currency: '',
+        rejects: rejectsByType[typeName] || 0
+      };
+    });
+
+    // If no NOTES PRESENTED data, fall back to DISPENSED row from CASH TOTAL
+    // (e.g. old EJ format without NOTES PRESENTED line)
+    if (!notesPresentedCounts.length) {
+      for (let li = 0; li < lines.length; li++) {
+        const hdrMatch = lines[li].match(/CASH\s+TOTAL\s+((?:TYPE\d+\s*)+)/i);
+        if (!hdrMatch) continue;
+        const typeNames = hdrMatch[1].trim().split(/\s+/);
+        let denomRow = null, dispensedRow = null, rejectedRow = null;
+        for (let ri = li+1; ri < Math.min(li+10, lines.length); ri++) {
+          const parts = lines[ri].trim().split(/\s+/).filter(Boolean);
+          if (!parts.length) continue;
+          const label = parts[0].toUpperCase();
+          const vals = parts.slice(1).map(v => parseInt(v,10)||0);
+          if (label === 'DENOMINATION') denomRow = vals;
+          else if (label === 'DISPENSED')  dispensedRow = vals;
+          else if (label === 'REJECTED')   rejectedRow  = vals;
+        }
+        if (!denomRow || !dispensedRow) continue;
+        typeNames.forEach((typeName, idx) => {
+          const denom = denomRow[idx] || 0;
+          const count = dispensedRow[idx] || 0;
+          const rejects = rejectedRow ? (rejectedRow[idx]||0) : 0;
+          if (!denom || !count) return;
+          if (!cassetteSummary[typeName])
+            cassetteSummary[typeName] = { notes:[], totalCount:0, totalValue:0, currency:'', rejects:0 };
+          cassetteSummary[typeName].notes.push({ denom, count, currency:'' });
+          cassetteSummary[typeName].totalCount += count;
+          cassetteSummary[typeName].totalValue += count * denom;
+          cassetteSummary[typeName].rejects    += rejects;
+        });
+      }
+    }
+
+    // Total notes for THIS transaction
+    const totalNotes = notesPresentedTotal > 0
+      ? notesPresentedTotal
+      : Object.values(cassetteSummary).reduce((s,cs)=>s+cs.totalCount, 0);
+
+    // Also check old-style NOTES DISPENSED table for backward compat
+    const dispIdx = lines.findIndex(l => /NOTES DISPENSED|CASH DISPENSED/i.test(l));
+    const dispGroups = dispIdx >= 0 ? EJ.parseEncashTable(lines, dispIdx+1) : [];
+
+    // Dispense result
+    const dispenseOk = /NOTES TAKEN|NOTES PRESENTED|DISPENSE OK|NOTES DISPENSED OK/i.test(text);
+    const retract = parseInt(one(/RETRACT[:\s]*(\d+)/i)||'0', 10);
+    const totalRejects = Object.values(cassetteSummary).reduce((s,cs)=>s+cs.rejects,0);
+    const reject = totalRejects || parseInt(one(/REJECT[:\s]*(\d+)/i)||'0', 10);
+
+    let verdict = 'ok', verdictLabel = 'Dispensed OK';
+    if (!complete) { verdict='err'; verdictLabel='Incomplete — log ended mid-transaction'; }
+    else if (retract>0 || reject>0) { verdict='warn'; verdictLabel='Dispensed with retract/reject events'; }
+    else if (hostMsg && !/APPROVED|AUTHORIZED/i.test(hostMsg)) { verdict='err'; verdictLabel=hostMsg; }
+    else if (!dispenseOk && !Object.keys(cassetteSummary).length) { verdict='warn'; verdictLabel='No dispense confirmation found'; }
+
+    return { fname, date, startTime, endTime, complete, isCardless, cardNo, tranIds, respCodes,
+      authCode, hostMsg, opcode, iccT, genac1, genac2,
+      amount, cassetteSummary, totalNotes, dispGroups, retract, reject, dispenseOk,
+      verdict, verdictLabel, raw: text };
+  },
+
+  // Parses one or more "DENOM <col1> <col2> ..." tables stacked back-to-back
+  // with no blank line between groups (as NCR EJ deposit logs do for
+  // cassette-group vs. retract/reject/counterfeit breakdowns).
+  parseEncashTable(lines, startIdx) {
+    const groups=[]; let cur=null;
+    for (let i=startIdx;i<lines.length;i++) {
+      const parts = lines[i].trim().split(/\s+/).filter(Boolean);
+      if (!parts.length) { if (cur) break; else continue; }
+      if (parts[0]==='DENOM') { if (cur) groups.push(cur); cur={cols:parts.slice(1), rows:[], totals:null}; continue; }
+      if (!cur) break;
+      if (/^[A-Z]+$/.test(parts[0]) || /^[A-Z]{3}\d+$/.test(parts[0])) {
+        const vals = parts.slice(1).map(v=>parseInt(v,10)||0);
+        const row = {label:parts[0], values:{}};
+        cur.cols.forEach((c,j)=>row.values[c]=vals[j]||0);
+        if (parts[0]==='TOTAL') cur.totals=row; else cur.rows.push(row);
+      } else break;
+    }
+    if (cur) groups.push(cur);
+    return groups;
+  }
+};
+
+// ═══════════════════════════════════════════════════════════
+//  DEBUG / GENERIC LOG PARSER
+// ═══════════════════════════════════════════════════════════
+function parseDebugLine(line) {
+  // Various NCR debug log formats
+  // Format: YYYY-MM-DD HH:MM:SS.mmm [LEVEL] Module: message
+  const fmt1 = line.match(/(\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}:\d{2}[\.,]\d+)\s+\[?(ERR|ERROR|WARN|WARNING|INFO|DEBUG|CRITICAL|FATAL)\]?\s+(.+)/i);
+  if (fmt1) {
+    const [,ts,level,msg] = fmt1;
+    const sev = /ERR|FATAL|CRITICAL/.test(level.toUpperCase())?'err':/WARN/.test(level.toUpperCase())?'warn':'info';
+    return {time:ts.slice(11,19)||ts.slice(0,19), seq:'D'+Math.random().toString(36).slice(2,6), cls:'DBG', dir:'atm', name:level.toUpperCase(), desc:msg.slice(0,80), sev, raw:line, details:[['Log Level',level],['Message',msg]], source_type:'debug'};
+  }
+  // Format: HH:MM:SS.mmm LEVEL ...
+  const fmt2 = line.match(/(\d{2}:\d{2}:\d{2}[.,]\d+)\s+(ERR|ERROR|WARN|WARNING|INFO|DEBUG)\s+(.+)/i);
+  if (fmt2) {
+    const [,ts,level,msg] = fmt2;
+    const sev = /ERR/.test(level.toUpperCase())?'err':/WARN/.test(level.toUpperCase())?'warn':'info';
+    // Check for NCR error status in message
+    const errMatch = msg.match(/(\d{1,4})\*([12])\*([A-Z])\*([^,\s]+),M-(\d+),R-([0-9]+)/);
+    let errorStatus = null;
+    if (errMatch && errMatch[5].padStart(2,'0') !== '00')
+      errorStatus = NCR_ERROR.buildDecoded(errMatch[1],errMatch[2],errMatch[3],errMatch[4],errMatch[5],errMatch[6]);
+    return {time:ts, seq:'D'+Math.random().toString(36).slice(2,6), cls:'DBG', dir:'atm', name:level.toUpperCase()+': '+msg.slice(0,50), desc:msg.slice(50,120), sev, raw:line, details:[['Level',level],['Detail',msg]], errorStatus, source_type:'debug'};
+  }
+  return null;
+}
+
+// ═══════════════════════════════════════════════════════════
+//  STATE
+// ═══════════════════════════════════════════════════════════
+let ALL=[], ISSUES=[], termInfo={}, emvAIDs=[], cassettes=[], devHealth={}, DEPOSITS=[], WITHDRAWALS=[];
+let showHost=true, showAtm=true, showErr=false, showWarn=false, searchQ='';
+let currentView='messages';
+let loadedFiles=[];
+let ctxTarget=null;
+
+// ═══════════════════════════════════════════════════════════
+//  FILE LOADING
+// ═══════════════════════════════════════════════════════════
+document.getElementById('fileInput').addEventListener('change',e=>{
+  [...e.target.files].forEach(loadFile);
+  e.target.value='';
+});
+
+document.body.addEventListener('dragover',e=>{e.preventDefault();document.getElementById('dragOverlay').classList.add('show');});
+document.body.addEventListener('dragleave',e=>{if(e.target===document.body||e.target===document.getElementById('dragOverlay'))document.getElementById('dragOverlay').classList.remove('show');});
+document.body.addEventListener('drop',e=>{
+  e.preventDefault();
+  document.getElementById('dragOverlay').classList.remove('show');
+  [...e.dataTransfer.files].forEach(loadFile);
+});
+
+function loadFile(f) {
+  const r=new FileReader();
+  r.onload=ev=>{
+    const name=f.name.toLowerCase();
+    const type=detectFileType(name, ev.target.result);
+    const dir = type==='ndc_in' ? 'host' : type==='ndc_out' ? 'atm' : null;
+    parseLog(ev.target.result, dir, f.name, type);
+  };
+  r.readAsText(f,'latin1');
+}
+
+function detectFileType(name, content) {
+  // By filename (most reliable)
+  if (/messagein/i.test(name))   return 'ndc_in';
+  if (/messageout/i.test(name))  return 'ndc_out';
+  if (/ejdata|ej_data|ejjournal/i.test(name)) return 'ej';
+  if (/emvdebug/i.test(name))    return 'emvdebug';
+  if (/emvxfs/i.test(name))      return 'emvxfs';
+  if (/ooxfs/i.test(name))       return 'xfs';
+  if (/statedata/i.test(name))   return 'statedata';
+  if (/debug/i.test(name)||/trace/i.test(name)) return 'debug';
+  if (/ej|journal/i.test(name))  return 'ej';
+  if (/xfs/i.test(name))         return 'xfs';
+  // By content
+  if (content.includes('\x1c'))  return 'ndc_in';
+  if (/\d{2}:\d{2}:\d{2}.*#\d{4}/.test(content)) return 'ndc_in';
+  if (/mXFSSessionEvent|WFS_EXECUTE_COMPLETE|WFSCancelAsync/i.test(content)) return 'xfs';
+  if (/STATES_ICC|VCTRANS_Outgoing|VCDECLINE|SMRTERR/i.test(content)) return 'emvdebug';
+  if (/CheckCardStatus.*WFSGetInfo|WFS_INF_IDC_STATUS/i.test(content)) return 'emvxfs';
+  if (/\[\d{3}\]\s+\[[A-Z]\]\s+\w/m.test(content)) return 'statedata';
+  return 'debug';
+}
+
+// ── NCR "Applica.." line parser (shared by debug/emvdebug/emvxfs/statedata/xfs) ──
+function parseApplicaLine(line, sourceType) {
+  // Format A (OOXFS): "ApplicationCore (MAIN)(7652) 16/06/2026 HH:MM:SS.mmm text"
+  // Format B (others): "Applica.. 16/06/2026 HH:MM:SS.mmm text"
+  const m =
+    line.match(/^Applica\.\.\s+\d{2}\/\d{2}\/\d{4}\s+(\d{2}:\d{2}:\d{2}\.\d+)\s+(.+)/) ||
+    line.match(/^ApplicationCore\s+\([^)]+\)\(\d+\)\s+\d{2}\/\d{2}\/\d{4}\s+(\d{2}:\d{2}:\d{2}\.\d+)\s+(.*)/);
+  if (!m) return null;
+
+  const [, ts, msg] = m;
+  const time = ts.slice(0, 8);
+
+  // Severity heuristics
+  let sev = 'info';
+  if (/error|fail|fault|exception|invalid|cannot|unable|refused|denied|timeout/i.test(msg)) sev = 'warn';
+  if (/WFS_ERR|hResult\s*=\s*-[1-9]|FATAL|CRITICAL|beginICCInit\s*=\s*FALSE.*not present/i.test(msg)) sev = 'warn';
+  if (/ERROR\b|FAILED\b|FAULT\b/i.test(msg)) sev = 'err';
+
+  // Classify message type
+  let name = msg.slice(0, 60);
+  let cls = 'DBG';
+
+  // State transitions (STATEDATA): "[001] [Y] 8 FDK Selection"
+  const stateM = msg.match(/^\[(\d{3})\]\s+\[([A-Z])\]\s+(.+)/);
+  if (stateM) {
+    name = `State ${stateM[1]} [${stateM[2]}] ${stateM[3].slice(0, 40)}`;
+    cls = 'STATE';
+    sev = 'info';
+  }
+
+  // WFS session events (XFS)
+  const wfsM = msg.match(/Message\s*=\s*(\d+)\s*\(([^)]+)\)/);
+  const hResM = msg.match(/hResult\s*=\s*(-?\d+)\s*\(([^)]+)\)/);
+  if (hResM && parseInt(hResM[1]) < 0) sev = 'warn';
+
+  // EMV key events
+  if (/VCTRANS_Incoming.*Transaction Reply/i.test(msg)) { name = 'Transaction Reply Received'; sev = 'info'; cls = 'EMV'; }
+  if (/VCTRANS_Outgoing.*Transaction Request/i.test(msg)) { name = 'Transaction Request Sent'; sev = 'info'; cls = 'EMV'; }
+  if (/CheckIfOfflineDecline.*FALSE/i.test(msg)) { name = 'Offline Decline: Not Triggered'; sev = 'info'; cls = 'EMV'; }
+  if (/ISODLL_ENDSMART_SUCCESSFUL/i.test(msg)) { name = 'Smart Card Session Ended OK'; sev = 'ok'; cls = 'EMV'; }
+  if (/Card not present/i.test(msg)) { name = 'Card Not Present in Reader'; sev = 'warn'; cls = 'EMV'; }
+  if (/WFS_ERR_CANCELED/i.test(msg)) { name = 'WFS Request Cancelled'; sev = 'info'; cls = 'XFS'; }
+
+  const details = [['Time', time], ['Message', msg]];
+  if (wfsM) details.push(['WFS Event', wfsM[2]]);
+  if (hResM) details.push(['hResult', hResM[1] + ' (' + hResM[2] + ')']);
+
+  return {
+    time, seq: sourceType[0].toUpperCase() + Math.random().toString(36).slice(2, 6),
+    cls, dir: 'atm', name, desc: msg.slice(60, 140),
+    sev, raw: line, details, source_type: sourceType
+  };
+}
+
+function parseLog(text, forcedDir, fname, type) {
+  // Strip null bytes (NCR logs pad lines with \0)
+  text = text.replace(/\0/g, '');
+  const lines=text.split('\n');
+  const newMsgs=[];
+  let parsed=0;
+
+  if (type==='ej') {
+    const { deposits, withdrawals } = EJ.extract(text, fname);
+    DEPOSITS = [...DEPOSITS, ...deposits];
+    WITHDRAWALS = [...WITHDRAWALS, ...withdrawals];
+    parsed += deposits.length + withdrawals.length;
+  }
+
+  const isApplicaType = ['debug','xfs','emvdebug','emvxfs','statedata'].includes(type);
+  const isNdcType = type==='ndc_in' || type==='ndc_out' || type==='ndc';
+
+  for (const line of lines) {
+    const trim=line.trim();
+    if (!trim) continue;
+
+    // NDC MESSAGEIN / MESSAGEOUT
+    if (isNdcType) {
+      if (trim.includes('#')&&trim.includes('[')) {
+        const m=NDC.decodeMsg(trim, forcedDir);
+        if (m) { m.source=fname; m.source_type='ndc'; newMsgs.push(m); parsed++; continue; }
+      }
+      // Embedded error status scan
+      const errMatch = trim.match(/\*?(\d{1,4})\*([12])\*([A-Z])\*([^,\s\x1c]+),M-(\d+),R-([0-9]+)/);
+      if (errMatch && !newMsgs.find(m=>m.raw&&m.raw.includes(errMatch[0]))) {
+        const modulePad = errMatch[5].padStart(2,'0');
+        const sev = NCR_ERROR.getModuleSev(modulePad);
+        if (sev !== 'ok') {
+          const timeMatch = trim.match(/(\d{2}:\d{2}:\d{2})/);
+          const time = timeMatch ? timeMatch[1] : '??:??:??';
+          const es = NCR_ERROR.buildDecoded(errMatch[1],errMatch[2],errMatch[3],errMatch[4],errMatch[5],errMatch[6]);
+          es.raw = errMatch[0];
+          newMsgs.push({ time, seq:'E'+Math.random().toString(36).slice(2,6), cls:'ERR', dir:'atm',
+            name:`Error Status: ${es.deviceName} – ${es.moduleDesc.slice(0,50)}`,
+            desc:`M-${errMatch[5]} | ${es.msgTypeName}`, sev, raw:trim,
+            details:[['Raw Status',errMatch[0]],['Device',es.deviceName],['Module Status',es.moduleDesc]],
+            errorStatus:es, source:fname, source_type:'error_status' });
+          parsed++;
+        }
+      }
+      continue;
+    }
+
+    // STATEDATA / EMVDEBUG / EMVXFS / OOXFS / DEBUG
+    if (isApplicaType) {
+      const m = parseApplicaLine(trim, type);
+      if (m) { m.source=fname; newMsgs.push(m); parsed++; continue; }
+      // Legacy debug format fallback
+      const ld = parseDebugLine(trim);
+      if (ld) { ld.source=fname; newMsgs.push(ld); parsed++; }
+      continue;
+    }
+
+    // Fallback for unknown types AND EJ files — scan every line for error status
+    if (trim.includes('#')&&trim.includes('[')) {
+      const m=NDC.decodeMsg(trim, forcedDir);
+      if (m) { m.source=fname; m.source_type='ndc'; newMsgs.push(m); parsed++; continue; }
+    }
+    // Error status scan — runs for EJ, unknown, and any other type
+    const errMatch = trim.match(/\*?(\d{1,4})\*([12])\*([A-Z])\*([^,\s\x1c]+),M-(\d+),R-([0-9]+)/);
+    if (errMatch && !newMsgs.find(m=>m.raw&&m.raw.includes(errMatch[0]))) {
+      const modulePad = errMatch[5].padStart(2,'0');
+      const sev = NCR_ERROR.getModuleSev(modulePad);
+      if (sev !== 'ok') {
+        const timeMatch = trim.match(/(\d{2}:\d{2}:\d{2})/);
+        const time = timeMatch ? timeMatch[1] : '??:??:??';
+        const es = NCR_ERROR.buildDecoded(errMatch[1],errMatch[2],errMatch[3],errMatch[4],errMatch[5],errMatch[6]);
+        es.raw = errMatch[0];
+        newMsgs.push({ time, seq:'E'+Math.random().toString(36).slice(2,6), cls:'ERR', dir:'atm',
+          name:`Error Status: ${es.deviceName} – ${es.moduleDesc.slice(0,50)}`,
+          desc:`M-${errMatch[5]} | ${es.msgTypeName}`, sev, raw:trim,
+          details:[['Raw Status',errMatch[0]],['Device',es.deviceName],['Module Status',es.moduleDesc]],
+          errorStatus:es, source:fname, source_type:'error_status' });
+        parsed++;
+        continue;
+      }
+    }
+    const ld = parseDebugLine(trim);
+    if (ld) { ld.source=fname; newMsgs.push(ld); parsed++; }
+  }
+
+  if (!loadedFiles.find(f=>f.name===fname)) {
+    const ftype = {ndc_in:'ndc',ndc_out:'ndc',emvdebug:'emvdebug',emvxfs:'emvxfs',xfs:'xfs',statedata:'statedata',debug:'debug',ej:'ej'}[type]||type;
+    loadedFiles.push({name:fname, count:newMsgs.length+parsed, type:ftype});
+  }
+
+  ALL=[...ALL,...newMsgs];
+  ALL.sort((a,b)=>a.time<b.time?-1:a.time>b.time?1:0);
+  ISSUES = ALL.filter(m => m.sev==='err' || m.sev==='warn' || m.source_type==='error_status');
+  analyzeLog();
+  renderAll();
+}
+
+function clearAll() {
+  ALL=[]; ISSUES=[]; termInfo={}; emvAIDs=[]; cassettes=[]; devHealth={}; loadedFiles=[]; DEPOSITS=[]; WITHDRAWALS=[];
+  searchQ=''; showHost=true; showAtm=true; showErr=false; showWarn=false;
+  esActiveIdx=-1; esFilter='';
+
+  // Reset search box
+  const sb=document.getElementById('searchBox');
+  if(sb) sb.value='';
+
+  // Reset filter buttons
+  ['fHost','fAtm'].forEach(id=>document.getElementById(id)?.classList.add('on'));
+  ['fErr','fWarn'].forEach(id=>document.getElementById(id)?.classList.remove('on'));
+
+  // Reset error decoder
+  const esLog=document.getElementById('esLogList');
+  if(esLog) esLog.innerHTML='<div style="color:var(--muted);font-size:11px;padding:12px 4px">No log loaded — open files using 📂 above</div>';
+  const esHdr=document.getElementById('esListHeader');
+  if(esHdr) esHdr.innerHTML='Error Codes from Log';
+  const esRes=document.getElementById('esResult');
+  if(esRes){esRes.style.display='none';esRes.innerHTML='';}
+  const esEmpty=document.getElementById('esEmpty');
+  if(esEmpty) esEmpty.style.display='flex';
+  const esFull=document.getElementById('esFullMsg');
+  if(esFull) esFull.value='';
+  const esFilterInput=document.querySelector('#errorStatusView input[oninput]');
+  if(esFilterInput) esFilterInput.value='';
+
+  // Reset module table so it rebuilds on next view
+  const tbody=document.getElementById('moduleTableBody');
+  if(tbody) tbody.innerHTML='';
+
+  renderAll();
+  document.getElementById('clearBtn').style.display='none';
+  document.getElementById('filePill').style.display='none';
+  document.getElementById('issuePill').style.display='none';
+  document.getElementById('termPill').textContent='No file loaded';
+  document.getElementById('termPill').className='pill';
+}
+
+// ═══════════════════════════════════════════════════════════
+//  ANALYSIS
+// ═══════════════════════════════════════════════════════════
+function analyzeLog() {
+  ISSUES=[]; termInfo={}; emvAIDs=[]; cassettes=[]; devHealth={};
+
+  for (const m of ALL) {
+    for (const [k,v] of (m.details||[])) {
+      if (k==='Terminal ID'&&v&&v!=='000000000') termInfo.tid=v;
+      if (k==='ATM Serial No.') termInfo.serial=v;
+      if (k==='Software Version') termInfo.sw=v;
+      if (k==='SW Build') termInfo.build=v;
+      if (k==='Sync Time') termInfo.lastSync=v;
+      if (k==='AIDs') emvAIDs=[...new Set([...emvAIDs,...v.split(', ')])];
+    }
+
+    // Issues detection
+    if (m.sev==='err') {
+      ISSUES.push({sev:'err',title:m.name.slice(0,45),sub:`${m.time} · #${m.seq}`,seq:m.seq});
+    }
+    if (m.name&&(m.name.includes('Out of Service')||m.name.includes('Fault'))) {
+      if (!ISSUES.find(i=>i.title===m.name.slice(0,45)))
+        ISSUES.push({sev:'err',title:m.name.slice(0,45),sub:m.desc,seq:m.seq});
+    }
+    if (m.name&&(m.name.includes('Reset')||m.name.includes('Restart'))) {
+      ISSUES.push({sev:'warn',title:'ATM Restart',sub:m.time,seq:m.seq});
+    }
+    if (m.name&&m.name.includes('Peripheral')&&m.desc&&m.desc.includes('⚠')) {
+      ISSUES.push({sev:'warn',title:'Device Offline',sub:m.desc.replace('⚠ Offline: ',''),seq:m.seq});
+    }
+    if (m.errorStatus) {
+      const es=m.errorStatus;
+      const sev=NCR_ERROR.getModuleSev(es.moduleBB);
+      if (sev==='err'||sev==='warn') {
+        ISSUES.push({sev, title:`${es.deviceName}: ${es.moduleDesc.slice(0,40)}`, sub:`M-${es.moduleBB} @ ${m.time}`, seq:m.seq});
+      }
+    }
+
+    // Device health
+    if (m.name&&m.name.includes('Status Report')&&m.details) {
+      const dispenser=m.details.find(d=>d[0]==='Dispenser Status');
+      const printer=m.details.find(d=>d[0]==='Printer Status');
+      const card=m.details.find(d=>d[0]==='Card Reader Status');
+      const epp=m.details.find(d=>d[0]==='EPP/Keypad Status');
+      if (dispenser) devHealth.dispenser=dispenser[1];
+      if (printer) devHealth.printer=printer[1];
+      if (card) devHealth.card=card[1];
+      if (epp) devHealth.epp=epp[1];
+    }
+
+    // Cassettes
+    if (m.details) {
+      const cData=m.details.find(d=>d[0]==='Cassette Detail');
+      if (cData) parseCassettes(cData[1]);
+    }
+  }
+
+  // Dedupe issues
+  const seen=new Set();
+  ISSUES=ISSUES.filter(i=>{const k=i.title+i.sub;if(seen.has(k))return false;seen.add(k);return true;});
+
+  const starts=ALL.filter(m=>m.name&&(m.name.includes('Startup')||m.name==='In-Service'||m.name.includes('Restart')));
+  termInfo.sessions=starts.length;
+  termInfo.totalMsgs=ALL.length;
+}
+
+function parseCassettes(raw) {
+  cassettes=[];
+  const re=/(\d)(\d{5})(\d{5})/g;
+  let m;
+  while ((m=re.exec(raw))!==null) {
+    const idx=parseInt(m[1]);
+    const denom=parseInt(m[2]);
+    const count=parseInt(m[3]);
+    if (idx<5&&denom>0) cassettes.push({idx,denom,count,max:1000});
+  }
+}
+
+// ═══════════════════════════════════════════════════════════
+//  RENDER
+// ═══════════════════════════════════════════════════════════
+function renderAll() {
+  renderSidebar();
+  if (currentView==='messages') renderMessages();
+  else if (currentView==='flow') renderFlow();
+  else if (currentView==='dashboard') renderDashboard();
+  else if (currentView==='errorstatus') renderErrorStatusRef(true);
+  else if (currentView==='deposits') renderDeposits();
+  else if (currentView==='withdrawals') renderWithdrawals();
+  updatePills();
+}
+
+function updatePills() {
+  const tp=document.getElementById('termPill');
+  tp.textContent=termInfo.tid?`TID: ${termInfo.tid}`:'No file loaded';
+  tp.className=termInfo.tid?'pill ok':'pill';
+
+  const ip=document.getElementById('issuePill');
+  const errs=ISSUES.filter(i=>i.sev==='err').length;
+  const warns=ISSUES.filter(i=>i.sev==='warn').length;
+  if (errs||warns){
+    ip.style.display='';
+    ip.textContent=errs?`${errs} Error${errs>1?'s':''}`:`${warns} Warning${warns>1?'s':''}`;
+    ip.className=errs?'pill err':'pill warn';
+  } else {ip.style.display='none';}
+
+  const fp=document.getElementById('filePill');
+  if (loadedFiles.length) {
+    fp.style.display='';
+    fp.textContent=`${loadedFiles.length} file${loadedFiles.length>1?'s':''} · ${ALL.length} msgs`;
+    fp.className='pill info';
+    document.getElementById('clearBtn').style.display='';
+  }
+}
+
+function renderSidebar() {
+  // Issues
+  const il=document.getElementById('issueList');
+  if (!ISSUES.length) {
+    il.innerHTML=ALL.length?'<div style="color:var(--ok);font-size:11px">✓ No issues detected</div>':'<div style="color:var(--muted);font-size:11px">Load a file to analyze</div>';
+  } else {
+    il.innerHTML=ISSUES.map(i=>`
+      <div class="issue-item ${i.sev}" onclick="jumpToSeq('${i.seq}')">
+        <div class="issue-dot" style="background:${i.sev==='err'?'var(--err)':i.sev==='warn'?'var(--warn)':'var(--accent)'}"></div>
+        <div><div class="issue-title">${esc(i.title)}</div><div class="issue-sub">${esc(i.sub)}</div></div>
+      </div>`).join('');
+  }
+
+  // Device health
+  const dg=document.getElementById('devGrid');
+  const devs=[
+    {name:'Card Reader',key:'card',icon:'💳'},{name:'Dispenser',key:'dispenser',icon:'💵'},
+    {name:'Printer',key:'printer',icon:'🧾'},{name:'EPP/PIN',key:'epp',icon:'🔢'},
+  ];
+  if (!ALL.length){dg.innerHTML='<div style="color:var(--muted);font-size:11px;grid-column:span 2">—</div>';}
+  else {
+    dg.innerHTML=devs.map(d=>{
+      const val=devHealth[d.key];
+      const ok=!val||val==='0'||val.replace(/0/g,'')==='';
+      return `<div class="dev-card">
+        <div class="dev-name">${d.icon} ${d.name}</div>
+        <div class="dev-status"><span class="dot" style="background:${ok?'var(--ok)':'var(--warn)'}"></span>${ok?'OK':'Check'}</div>
+      </div>`;
+    }).join('');
+  }
+
+  // Cassettes
+  const cl=document.getElementById('cassList');
+  if (!cassettes.length){
+    cl.innerHTML=ALL.length?'<div style="color:var(--muted);font-size:11px">No cassette data</div>':'<div style="color:var(--muted);font-size:11px">—</div>';
+  } else {
+    cl.innerHTML=cassettes.map(c=>{
+      const pct=Math.min(100,Math.round(c.count/c.max*100));
+      const color=pct>40?'var(--ok)':pct>15?'var(--warn)':'var(--err)';
+      const denom=(c.denom>=100?(c.denom/100).toFixed(0):c.denom);
+      return `<div class="cass-row">
+        <div class="cass-label">C${c.idx} <span style="color:var(--accent);font-size:9px">${denom}</span></div>
+        <div class="cass-bar-bg"><div class="cass-bar" style="width:${pct}%;background:${color}"></div></div>
+        <div class="cass-val" style="color:${color}">${c.count}</div>
+      </div>`;
+    }).join('');
+  }
+
+  // Terminal info
+  const tv=document.getElementById('termInfoKV');
+  if (!ALL.length){tv.innerHTML='<span style="color:var(--muted)">—</span>';}
+  else {
+    const rows=[
+      ['Terminal ID',termInfo.tid],['Serial',termInfo.serial],
+      ['SW Version',termInfo.sw],['SW Build',termInfo.build],
+      ['Last Sync',termInfo.lastSync],['Sessions',termInfo.sessions],['Total Msgs',termInfo.totalMsgs],
+    ].filter(r=>r[1]);
+    tv.innerHTML=rows.map(([k,v])=>`<div class="kv-row"><span class="kv-key">${k}</span><span class="kv-val">${esc(String(v))}</span></div>`).join('');
+  }
+
+  // EMV AIDs
+  const al=document.getElementById('aidList');
+  al.innerHTML=emvAIDs.length?emvAIDs.map(a=>`<div style="padding:2px 0;font-size:11px">💳 ${esc(a)}</div>`).join(''):'<span style="color:var(--muted)">—</span>';
+
+  // Files
+  const fl=document.getElementById('fileList');
+  fl.innerHTML=loadedFiles.length?loadedFiles.map(f=>{
+    const typeColor={'ndc':'var(--accent)','debug':'var(--purple)','ej':'var(--ok)','xfs':'var(--warn)','emvdebug':'#ff64c8','emvxfs':'#ff8c50','statedata':'#64b4ff','error_status':'var(--err)'}[f.type]||'var(--muted)';
+    return `<div style="padding:2px 0;display:flex;gap:6px;align-items:baseline">
+      <span style="color:${typeColor};font-size:9px;text-transform:uppercase;min-width:28px">${f.type}</span>
+      <span style="font-size:10px;color:var(--text);word-break:break-all">${esc(f.name)}</span>
+      <span style="color:var(--muted2);font-size:9px;margin-left:auto">${f.count}</span>
+    </div>`;
+  }).join(''):'<span style="color:var(--muted)">—</span>';
+}
+
+// MESSAGES
+function getFiltered() {
+  return ALL.filter(m=>{
+    if (!showHost&&m.dir==='host') return false;
+    if (!showAtm&&m.dir==='atm') return false;
+    if (showErr&&m.sev!=='err') return false;
+    if (showWarn&&m.sev!=='warn'&&m.sev!=='err') return false;
+    if (searchQ) {
+      const q=searchQ.toLowerCase();
+      return (m.name||'').toLowerCase().includes(q)||(m.desc||'').toLowerCase().includes(q)||
+        (m.raw||'').toLowerCase().includes(q)||m.time.includes(q)||
+        (m.details||[]).some(([k,v])=>(k+''+v).toLowerCase().includes(q));
+    }
+    return true;
+  });
+}
+
+function renderMessages() {
+  const msgs=getFiltered();
+  document.getElementById('msgCount').textContent=`${msgs.length} / ${ALL.length}`;
+  const list=document.getElementById('msgList');
+  if (!ALL.length) {
+    list.innerHTML=`<div class="empty-state"><div class="empty-icon">🏧</div><div class="empty-title">NCR ATM Log Analyzer</div><div class="empty-sub">Drop any NCR log files here:<br>MESSAGEIN · MESSAGEOUT · DEBUG · EJ<br>OOXFS · STATEDATA · EMVDEBUG · EMVXFS</div><label class="btn" for="fileInput">Open Log Files</label></div>`;
+    return;
+  }
+  if (!msgs.length) {
+    list.innerHTML='<div class="empty-state"><div class="empty-title">No messages match</div><div class="empty-sub">Adjust filters or search</div></div>';
+    return;
+  }
+  const colorMap={ok:'var(--ok)',err:'var(--err)',warn:'var(--warn)',info:'var(--accent)'};
+  const frag=document.createDocumentFragment();
+  msgs.forEach(m=>{
+    const div=document.createElement('div');
+    const isCrit=m.sev==='err'&&m.errorStatus&&NCR_ERROR.CRITICAL_CODES.includes(m.errorStatus.moduleBB);
+    div.className=`msg-row ${m.dir} ${m.sev==='err'?isCrit?'is-crit':'is-err':m.sev==='warn'?'is-warn':''}`;
+    div.id=`row-${m.seq}`;
+    const c=colorMap[m.sev]||'var(--muted)';
+    const dirL=m.dir==='host'?'HOST→ATM':'ATM→HOST';
+    const dirC=m.dir==='host'?'dir-h':'dir-a';
+    const badge=m.sev==='err'?`<span class="mh-badge ${isCrit?'badge-crit':'badge-err'}">${isCrit?'⚠ CRITICAL':'ERROR'}</span>`:
+                m.sev==='warn'?`<span class="mh-badge badge-warn">WARN</span>`:
+                m.sev==='ok'?'':'';
+    const ftypeLabelMap={'ndc':'NDC','debug':'DBG','ej':'EJ','xfs':'XFS','emvdebug':'EMV','emvxfs':'EMVX','statedata':'STATE','error_status':'ERR'};
+    const ftypeLabel=ftypeLabelMap[m.source_type]||m.source_type||'';
+    const ftypeBadge=ftypeLabel?`<span class="ftype-badge ftype-${m.source_type}">${ftypeLabel}</span>`:'';
+
+    const detRows=(m.details||[]).map(([k,v])=>{
+      const isErr=k.toLowerCase().includes('offline')||k.toLowerCase().includes('error')||(typeof v==='string'&&v!=='0'&&/status/i.test(k)&&v.replace(/0/g,'')!=='');
+      return `<tr><td>${esc(k)}</td><td class="${isErr?'highlight-warn':''}">${esc(String(v||''))}</td></tr>`;
+    }).join('');
+
+      let errorDecodeHtml='';
+    if (m.errorStatus) {
+      const es=m.errorStatus;
+      const sevCol=es.moduleSev==='err'?'var(--err)':es.moduleSev==='warn'?'var(--warn)':'var(--ok)';
+      const errMsgsBefore=ALL.filter((x,xi)=>x.errorStatus&&xi<=ALL.indexOf(m));
+      const errIdx=errMsgsBefore.length-1;
+      errorDecodeHtml=`<div class="error-decode-box">
+        <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:6px">
+          <div class="error-decode-title">🔴 Error Status: <code style="font-size:11px">${esc(es.raw||'')}</code></div>
+          <button onclick="event.stopPropagation();setView('errorstatus');setTimeout(()=>selectLogError(${errIdx}),120)" style="background:rgba(255,77,109,.15);border:1px solid rgba(255,77,109,.3);border-radius:5px;color:var(--err);font-size:10px;padding:3px 8px;cursor:pointer;white-space:nowrap">Full Decode →</button>
+        </div>
+        <div class="error-decode-row"><span class="error-decode-key">Transaction #:</span><span class="error-decode-val">${esc(es.tttt)}</span></div>
+        <div class="error-decode-row"><span class="error-decode-key">Message Type:</span><span class="error-decode-val">${esc(es.msgTypeName)}</span></div>
+        <div class="error-decode-row"><span class="error-decode-key">Device:</span><span class="error-decode-val">${esc(es.deviceName)} (${esc(es.device)})</span></div>
+        <div class="error-decode-row"><span class="error-decode-key">Module M-${esc(es.moduleBB)}:</span><span class="error-decode-val ${es.moduleSev}" style="color:${sevCol}">${esc(es.moduleDesc)}</span></div>
+        ${es.transDecoded.map(r=>`<div class="error-decode-row"><span class="error-decode-key">${esc(r.key)}:</span><span class="error-decode-val ${r.sev}">${esc(r.val)}${r.desc?' — '+esc(r.desc):''}</span></div>`).join('')}
+        ${es.supplyDecoded.map(r=>`<div class="error-decode-row"><span class="error-decode-key">${esc(r.key)}:</span><span class="error-decode-val ${r.sev}">${esc(r.val)}</span></div>`).join('')}
+      </div>`;
+    }
+
+    div.innerHTML=`
+      <div class="msg-head" onclick="toggleRow(this)" oncontextmenu="showCtx(event,this)">
+        <span class="mh-time">${esc(m.time)}</span>
+        <span class="mh-dir ${dirC}">${dirL}</span>
+        <span class="mh-cls">[${esc(m.cls)}${ftypeBadge}]</span>
+        <span class="mh-name" style="color:${c}">${esc(m.name)}</span>
+        ${badge}
+        ${m.desc?`<span class="mh-desc">${esc(m.desc)}</span>`:''}
+        <span class="mh-arrow">▶</span>
+      </div>
+      <div class="msg-body">
+        ${errorDecodeHtml}
+        ${detRows?`<table class="detail-table">${detRows}</table>`:''}
+        <div class="raw-row">
+          <div class="raw-toggle" onclick="event.stopPropagation();this.nextElementSibling.classList.toggle('show')">⬡ Raw data ▾</div>
+          <div class="raw-pre">${esc(m.raw)}</div>
+        </div>
+      </div>`;
+    frag.appendChild(div);
+  });
+  list.innerHTML='';
+  list.appendChild(frag);
+}
+
+function toggleRow(head) {
+  head.parentElement.classList.toggle('open');
+}
+
+function jumpToSeq(seq) {
+  setView('messages');
+  setTimeout(()=>{
+    const el=document.getElementById(`row-${seq}`);
+    if (el){el.scrollIntoView({behavior:'smooth',block:'center'});el.classList.add('open');}
+  },100);
+}
+
+// FLOW
+function renderFlow() {
+  const fv=document.getElementById('flowView');
+  if (!ALL.length){fv.innerHTML='<div class="empty-state"><div class="empty-icon">⟶</div><div class="empty-title">Load files to see flow</div></div>';return;}
+  const msgs=ALL.slice(0,100);
+  let hostHTML='',atmHTML='';
+  for (const m of msgs) {
+    const cls=m.sev==='err'?'err':m.sev==='warn'?'warn':m.dir;
+    const box=`<div class="flow-box ${cls}" onclick="jumpToSeq('${m.seq}')">
+      <div class="flow-name">${esc(m.name)}</div>
+      <div class="flow-time">${esc(m.time)}</div>
+    </div><div class="flow-connector"></div>`;
+    if(m.dir==='host'){hostHTML+=box;atmHTML+='<div style="height:44px"></div>';}
+    else {atmHTML+=box;hostHTML+='<div style="height:44px"></div>';}
+  }
+  fv.innerHTML=`
+    <div class="flow-col">
+      <div class="flow-col-label" style="color:var(--accent2)">🖥 Host Switch</div>${hostHTML}
+    </div>
+    <div class="flow-gap">
+      <div style="writing-mode:vertical-rl;color:var(--muted2);font-size:10px;letter-spacing:2px;background:linear-gradient(var(--accent2),var(--accent));-webkit-background-clip:text;-webkit-text-fill-color:transparent;padding:0 8px">NDC+</div>
+    </div>
+    <div class="flow-col">
+      <div class="flow-col-label" style="color:var(--green)">🏧 ATM Terminal</div>${atmHTML}
+    </div>`;
+}
+
+// DASHBOARD
+function renderDashboard() {
+  const dv=document.getElementById('dashView');
+  if (!ALL.length){dv.innerHTML='<div class="empty-state" style="grid-column:span 3"><div class="empty-icon">⬡</div><div class="empty-title">Load files to see dashboard</div></div>';return;}
+  const sessions=detectSessions();
+  const hostMsgs=ALL.filter(m=>m.dir==='host');
+  const atmMsgs=ALL.filter(m=>m.dir==='atm');
+  const errs=ALL.filter(m=>m.sev==='err');
+  const warns=ALL.filter(m=>m.sev==='warn');
+  const counts={};
+  ALL.forEach(m=>{const k=(m.name||'').replace(/:.*/,'').trim().slice(0,30);counts[k]=(counts[k]||0)+1;});
+  const topTypes=Object.entries(counts).sort((a,b)=>b[1]-a[1]).slice(0,8);
+
+  dv.innerHTML=`
+    <div class="dash-card">
+      <div class="dash-card-title">Message Statistics</div>
+      <div class="stat-row"><span class="stat-label">Total Messages</span><span class="stat-value">${ALL.length}</span></div>
+      <div class="stat-row"><span class="stat-label">Host → ATM</span><span class="stat-value" style="color:var(--accent2)">${hostMsgs.length}</span></div>
+      <div class="stat-row"><span class="stat-label">ATM → Host</span><span class="stat-value" style="color:var(--green)">${atmMsgs.length}</span></div>
+      <div class="stat-row"><span class="stat-label">Errors</span><span class="stat-value" style="color:${errs.length?'var(--err)':'var(--ok)'}">${errs.length}</span></div>
+      <div class="stat-row"><span class="stat-label">Warnings</span><span class="stat-value" style="color:${warns.length?'var(--warn)':'var(--ok)'}">${warns.length}</span></div>
+      <div class="stat-row"><span class="stat-label">Files loaded</span><span class="stat-value">${loadedFiles.length}</span></div>
+    </div>
+    <div class="dash-card">
+      <div class="dash-card-title">Terminal Info</div>
+      ${[['Terminal ID',termInfo.tid],['Serial No.',termInfo.serial],['SW Version',termInfo.sw],['SW Build',termInfo.build],['Last Sync',termInfo.lastSync],['EMV AIDs',emvAIDs.length+' configured']].filter(r=>r[1]).map(([k,v])=>`<div class="stat-row"><span class="stat-label">${k}</span><span class="stat-value" style="font-size:11px">${esc(String(v))}</span></div>`).join('')||'<div style="color:var(--muted)">Not yet parsed</div>'}
+    </div>
+    <div class="dash-card">
+      <div class="dash-card-title">Sessions (${sessions.length})</div>
+      <div class="session-timeline">
+        ${sessions.map(s=>`<div class="sess-row" onclick="jumpToSeq('${s.seq||''}')">
+          <div class="sess-dot ${s.hasError?'err':''}"></div>
+          <div class="sess-time">${esc(s.start)}</div>
+          <div class="sess-desc">${esc(s.label)}</div>
+          <div class="sess-count">${s.count}</div>
+        </div>`).join('')}
+      </div>
+    </div>
+    <div class="dash-card">
+      <div class="dash-card-title">Message Type Breakdown</div>
+      ${topTypes.map(([k,v])=>`<div class="stat-row"><span class="stat-label" style="font-size:11px">${esc(k)}</span><span class="stat-value">${v}</span></div>`).join('')}
+    </div>
+    <div class="dash-card">
+      <div class="dash-card-title">EMV Applications</div>
+      ${emvAIDs.map(a=>`<div class="stat-row"><span class="stat-label">💳 ${esc(a)}</span></div>`).join('')||'<div style="color:var(--muted);font-size:11px">No EMV data found</div>'}
+    </div>
+    <div class="dash-card">
+      <div class="dash-card-title">Issue Summary</div>
+      ${ISSUES.map(i=>`<div class="stat-row" onclick="jumpToSeq('${i.seq}')" style="cursor:pointer"><span class="stat-label" style="color:${i.sev==='err'?'var(--err)':i.sev==='warn'?'var(--warn)':'var(--accent)'};font-size:11px">${esc(i.title)}</span><span class="stat-value" style="font-size:10px;color:var(--muted)">${esc(i.sub)}</span></div>`).join('')||'<div style="color:var(--ok);font-size:12px">✓ No issues</div>'}
+    </div>`;
+}
+
+function renderDeposits() {
+  const dv = document.getElementById('depositsView');
+  if (!DEPOSITS.length) {
+    dv.innerHTML = '<div class="empty-state"><div class="empty-icon">💰</div><div class="empty-title">No deposit transactions found</div><div class="empty-sub">Load an EJ journal file (filename containing "EJ" or "journal")</div></div>';
+    return;
+  }
+
+  const okC=DEPOSITS.filter(d=>d.verdict==='ok').length;
+  const warnC=DEPOSITS.filter(d=>d.verdict==='warn').length;
+  const errC=DEPOSITS.filter(d=>d.verdict==='err').length;
+  // Sum each transaction's own deposited amount (from "TOTAL = USDnn"), NOT the
+  // cassette-snapshot table — that's a cumulative running count, and summing
+  // snapshots across multiple transactions would double-count the same cash.
+  const depositedByCur={};
+  DEPOSITS.forEach(d=>{
+    const m = (d.insertedTotal||'').match(/^([A-Z]{3})([\d,]+)$/);
+    if (m) depositedByCur[m[1]] = (depositedByCur[m[1]]||0) + parseInt(m[2].replace(/,/g,''),10);
+  });
+
+  const summary = `
+    <div class="dep-card" style="margin-bottom:16px">
+      <div class="dep-head"><div class="dep-title">📊 ${DEPOSITS.length} deposit transaction${DEPOSITS.length===1?'':'s'} found</div></div>
+      <div class="dep-grid">
+        <div class="dep-stat"><div class="dep-stat-label">Completed OK</div><div class="dep-stat-value" style="color:var(--ok)">${okC}</div></div>
+        <div class="dep-stat"><div class="dep-stat-label">With Exceptions</div><div class="dep-stat-value" style="color:var(--warn)">${warnC}</div></div>
+        <div class="dep-stat"><div class="dep-stat-label">Failed / Incomplete</div><div class="dep-stat-value" style="color:var(--err)">${errC}</div></div>
+        ${Object.entries(depositedByCur).map(([c,v])=>`<div class="dep-stat"><div class="dep-stat-label">Total Deposited (${esc(c)})</div><div class="dep-stat-value">${v.toLocaleString()}</div></div>`).join('')}
+      </div>
+    </div>`;
+
+  dv.innerHTML = summary + `
+    <div class="txn-search-wrap">
+      <div class="txn-search-box">
+        <span class="txn-search-icon">🔍</span>
+        <input type="text" id="depSearchInput" placeholder="Search by Transaction ID, card number, date…" oninput="filterTxnCards('dep')" />
+        <button class="txn-search-clear" id="depSearchClear" onclick="clearTxnSearch('dep')">✕</button>
+        <span class="txn-search-count" id="depSearchCount"></span>
+      </div>
+    </div>
+    <div id="depCards">
+      ${DEPOSITS.map((d,i) => `<div class="dep-card-wrap" data-tranids="${esc((d.tranIds||[]).join(','))}" data-card="${esc(d.cardNo||'')}" data-date="${esc(d.date||'')}">${renderDepositCard(d,i)}</div>`).join('')}
+      <div class="txn-no-results" id="depNoResults" style="display:none">No transactions match your search.</div>
+    </div>`;
+}
+
+// Fixed cassette denomination & currency map for Chip Mong Bank ATMs
+// CASS1=$100 CASS2=៛20,000 CASS3=$50 CASS4=៛50,000 CASS5=deposit-only
+const CASSETTE_CONFIG = {
+  CASS1: { currency:'USD', denom:100,   symbol:'$',  label:'$100'      },
+  CASS2: { currency:'KHR', denom:20000, symbol:'៛', label:'៛20,000'  },
+  CASS3: { currency:'USD', denom:50,    symbol:'$',  label:'$50'       },
+  CASS4: { currency:'KHR', denom:50000, symbol:'៛', label:'៛50,000'  },
+  CASS5: { currency:null,  denom:null,  symbol:'',   label:'Deposit'   },
+};
+
+function cassFmt(cassName, denom, count, noteCurrency) {
+  // Priority: 1) currency embedded in denom label (e.g. USD50, KHR200000)
+  //           2) fixed cassette config (CASS1=$100, CASS2=៛20000 etc.)
+  //           3) infer from denom size
+  const labelCur = (noteCurrency||'').toUpperCase();
+  const cfg = CASSETTE_CONFIG[cassName.toUpperCase()];
+
+  let sym = '', currency = '';
+  if (labelCur === 'USD') { sym = '$';  currency = 'USD'; }
+  else if (labelCur === 'KHR') { sym = '៛'; currency = 'KHR'; }
+  else if (cfg && cfg.currency === 'USD') { sym = '$';  currency = 'USD'; }
+  else if (cfg && cfg.currency === 'KHR') { sym = '៛'; currency = 'KHR'; }
+  else { sym = denom <= 100 ? '$' : '៛'; currency = denom <= 100 ? 'USD' : 'KHR'; }
+
+  const denomFmt = sym + denom.toLocaleString();
+  const totalFmt = sym + (denom * count).toLocaleString();
+  return { denomFmt, totalFmt, currency, symbol: sym };
+}
+
+function renderDepositCard(d, i) {
+  const badgeText = {ok:'✓ OK', warn:'⚠ Exceptions', err:'✕ Issue'}[d.verdict];
+  const kindLabel = d.isCardless ? 'Cardless Deposit' : 'Card Deposit';
+
+  // ── Per-transaction cassette breakdown from deposited denominations ──
+  // Uses NOTES ACCEPTED denom lines (e.g. USD50X1) mapped to fixed cassettes
+  const txnCassKeys = Object.keys(d.txnCassettes||{}).sort((a,b)=>{
+    return parseInt(a.replace(/\D/g,''))-parseInt(b.replace(/\D/g,''));
+  });
+
+  const cassBlocksHtml = txnCassKeys.length ? `
+    <div style="margin-top:10px">
+      <div style="font-size:10px;text-transform:uppercase;letter-spacing:.7px;color:var(--muted);margin-bottom:6px">📦 Notes Deposited per Cassette <span style="font-size:9px;color:var(--muted);text-transform:none;letter-spacing:0">(this transaction only)</span></div>
+      <div class="cass-flow">
+        ${txnCassKeys.map(name => {
+          const cs = d.txnCassettes[name];
+          const cfg = CASSETTE_CONFIG[name.toUpperCase()];
+          const sym = cs.currency==='USD' ? '$' : '៛';
+          const cassLabel = cfg
+            ? `${esc(name)} <span style="font-size:9px;color:var(--muted);font-weight:400">${cfg.label}</span>`
+            : esc(name);
+          return `<div class="cass-block">
+            <div class="cass-block-title">${cassLabel}</div>
+            <div class="cass-denom-row">
+              <span class="cass-denom-label">${sym}${cs.denom.toLocaleString()}</span>
+              <span class="cass-denom-count">×${cs.count}</span>
+            </div>
+            <div class="cass-total-row">
+              <span>Total</span>
+              <span>${cs.count} notes = ${sym}${cs.value.toLocaleString()}</span>
+            </div>
+          </div>`;
+        }).join('')}
+      </div>
+    </div>` : '';
+
+  const tableHtml = d.encashGroups.map(g=>{
+    const cols=g.cols;
+    const rowHtml=(label,values,isTotal)=>`<tr${isTotal?' class="dep-total"':''}><td>${esc(label)}</td>${cols.map(c=>`<td>${values[c]||0}</td>`).join('')}</tr>`;
+    return `<table class="dep-table"><thead><tr><th>Denom</th>${cols.map(c=>`<th>${esc(c)}</th>`).join('')}</tr></thead><tbody>
+      ${g.rows.map(r=>rowHtml(r.label,r.values,false)).join('')}
+      ${g.totals?rowHtml('TOTAL',g.totals.values,true):''}
+    </tbody></table>`;
+  }).join('');
+
+  return `
+  <div class="dep-card">
+    <div class="dep-head">
+      <span class="dep-badge ${d.verdict}">${badgeText}</span>
+      <div class="dep-title">${esc(kindLabel)}${d.cardNo?' — '+esc(d.cardNo):''}</div>
+      <div class="dep-time">${esc(d.date)} ${esc(d.startTime)}${d.endTime?' → '+esc(d.endTime):''} · ${esc(d.fname)}</div>
+    </div>
+    <div class="dep-grid">
+      <div class="dep-stat"><div class="dep-stat-label">Tran. ID(s)</div><div class="dep-stat-value">${d.tranIds.map(esc).join(', ')||'—'}</div></div>
+      <div class="dep-stat"><div class="dep-stat-label">Response Code(s)</div><div class="dep-stat-value">${d.respCodes.map(esc).join(', ')||'—'}</div></div>
+      <div class="dep-stat"><div class="dep-stat-label">Notes Inserted</div><div class="dep-stat-value">${d.insertedCount||'—'} ${d.insertedDenoms.length?'('+d.insertedDenoms.map(esc).join(', ')+')':''}</div></div>
+      <div class="dep-stat"><div class="dep-stat-label">Inserted Total (this txn)</div><div class="dep-stat-value" style="color:var(--ok);font-weight:700">${esc(d.insertedTotal||'—')}</div></div>
+      <div class="dep-stat"><div class="dep-stat-label">Retract / Reject / Counterfeit</div><div class="dep-stat-value" style="color:${(d.retract||d.reject||d.cntrfeit)?'var(--warn)':'var(--text)'}">${d.retract} / ${d.reject} / ${d.cntrfeit}</div></div>
+      <div class="dep-stat"><div class="dep-stat-label">Insertion Validation</div><div class="dep-stat-value" style="font-size:11px">ESC:${d.validation.esc??'—'} VAL:${d.validation.val??'—'} REF:${d.validation.ref??'—'} REJ:${d.validation.rejects??'—'}</div></div>
+      <div class="dep-stat"><div class="dep-stat-label">Banknote Serials Logged</div><div class="dep-stat-value">${d.serialCount}</div></div>
+    </div>
+    ${cassBlocksHtml}
+    ${d.diag?`<div class="dep-note" style="margin-top:10px">Note-acceptor diagnostic: seq ${esc(d.diag.seq)}, M-${esc(d.diag.mStatus)}, R-${esc(d.diag.rCode)} — ${d.opOk?'"OPERATION OK" reported alongside it':'no "OPERATION OK" found alongside it'}.</div>`:''}
+    ${!d.complete?'<div class="dep-note" style="color:var(--err)">⚠ No "TRANSACTION END" found — block may be cut off.</div>':''}
+    ${d.encashGroups.length?`<div class="dep-note" style="margin-top:8px">⚠ Cassette counts above are cumulative running totals at time of encashment — not just this transaction. The deposited amount for <em>this</em> transaction is the "Inserted Total" in the stats above.</div>`:''}
+    <span class="dep-raw-toggle" onclick="this.nextElementSibling.style.display=this.nextElementSibling.style.display==='none'?'block':'none'">▸ show raw EJ text</span>
+    <pre style="display:none;background:var(--panel2);padding:8px;border-radius:6px;font-size:10px;color:var(--muted);overflow-x:auto;margin-top:6px">${esc(d.raw)}</pre>
+  </div>`;
+}
+
+// ═══════════════════════════════════════════════════════════
+//  WITHDRAWALS VIEW
+// ═══════════════════════════════════════════════════════════
+function renderWithdrawals() {
+  const wv = document.getElementById('withdrawalsView');
+  if (!WITHDRAWALS.length) {
+    wv.innerHTML = `<div class="empty-state"><div class="empty-icon">🏧</div>
+      <div class="empty-title">No withdrawal transactions found</div>
+      <div class="empty-sub">Load an EJ journal — withdrawals are detected by CASH DISPENSE / NOTES DISPENSED / CARDLESS TRANSACTION START markers</div></div>`;
+    return;
+  }
+
+  const okC  = WITHDRAWALS.filter(w=>w.verdict==='ok').length;
+  const warnC= WITHDRAWALS.filter(w=>w.verdict==='warn').length;
+  const errC = WITHDRAWALS.filter(w=>w.verdict==='err').length;
+  const cardlessC = WITHDRAWALS.filter(w=>w.isCardless).length;
+
+  const summary = `
+    <div class="dep-card" style="margin-bottom:16px">
+      <div class="dep-head"><div class="dep-title">📊 ${WITHDRAWALS.length} withdrawal transaction${WITHDRAWALS.length===1?'':'s'} found</div></div>
+      <div class="dep-grid">
+        <div class="dep-stat"><div class="dep-stat-label">Dispensed OK</div><div class="dep-stat-value" style="color:var(--ok)">${okC}</div></div>
+        <div class="dep-stat"><div class="dep-stat-label">With Exceptions</div><div class="dep-stat-value" style="color:var(--warn)">${warnC}</div></div>
+        <div class="dep-stat"><div class="dep-stat-label">Failed / Incomplete</div><div class="dep-stat-value" style="color:var(--err)">${errC}</div></div>
+        <div class="dep-stat"><div class="dep-stat-label">Tap / Cardless</div><div class="dep-stat-value" style="color:var(--accent)">${cardlessC}</div></div>
+      </div>
+    </div>`;
+
+  wv.innerHTML = summary + `
+    <div class="txn-search-wrap">
+      <div class="txn-search-box">
+        <span class="txn-search-icon">🔍</span>
+        <input type="text" id="wdSearchInput" placeholder="Search by Transaction ID, card number, date…" oninput="filterTxnCards('wd')" />
+        <button class="txn-search-clear" id="wdSearchClear" onclick="clearTxnSearch('wd')">✕</button>
+        <span class="txn-search-count" id="wdSearchCount"></span>
+      </div>
+    </div>
+    <div id="wdCards">
+      ${WITHDRAWALS.map((w,i) => `<div class="dep-card-wrap" data-tranids="${esc((w.tranIds||[]).join(','))}" data-card="${esc(w.cardNo||'')}" data-date="${esc(w.date||'')}">${renderWithdrawalCard(w,i)}</div>`).join('')}
+      <div class="txn-no-results" id="wdNoResults" style="display:none">No transactions match your search.</div>
+    </div>`;
+}
+
+function renderWithdrawalCard(w, i) {
+  const badgeText = {ok:'✓ OK', warn:'⚠ Exceptions', err:'✕ Issue'}[w.verdict];
+  const kindLabel = w.isCardless ? '📱 Tap / Cardless Withdrawal' : '💳 Card Withdrawal';
+
+  // Cassette dispense visual
+  const cassKeys = Object.keys(w.cassetteSummary);
+  const maxVal = cassKeys.length ? Math.max(...cassKeys.map(k=>w.cassetteSummary[k].totalValue||1)) : 1;
+  const cassHtml = cassKeys.length ? `
+    <div style="margin-top:10px">
+      <div style="font-size:10px;text-transform:uppercase;letter-spacing:.7px;color:var(--muted);margin-bottom:6px">📤 Notes Dispensed per Cassette</div>
+      <div class="cass-flow">
+        ${cassKeys.map(k => {
+          const cs = w.cassetteSummary[k];
+          const hasData = cs.totalCount > 0;
+          const cfg = CASSETTE_CONFIG[k.toUpperCase()];
+          const cassLabel = cfg
+            ? `${esc(k)} <span style="font-size:9px;color:var(--muted);font-weight:400">${cfg.label}</span>`
+            : esc(k);
+          const noteRows = cs.notes.map(n => {
+            const { denomFmt } = cassFmt(k, n.denom, n.count, n.currency||'');
+            return `<div class="cass-denom-row">
+              <span class="cass-denom-label">${denomFmt}</span>
+              <span class="cass-denom-count">×${n.count}</span>
+            </div>`;
+          }).join('');
+          // Total value
+          const byCur = {};
+          cs.notes.forEach(n => {
+            const { symbol } = cassFmt(k, n.denom, n.count, n.currency||'');
+            byCur[symbol] = (byCur[symbol]||0) + n.count * n.denom;
+          });
+          const totalStr = Object.entries(byCur).map(([sym,val]) => sym + val.toLocaleString()).join(' + ');
+          return `<div class="cass-block" style="${!hasData?'opacity:.45':''}">
+            <div class="cass-block-title">${cassLabel}</div>
+            ${noteRows}
+            ${!cs.notes.length?'<div style="font-size:10px;color:var(--muted)">0 notes</div>':''}
+            ${cs.rejects>0?`<div style="font-size:10px;color:var(--warn);margin-top:4px">⚠ ${cs.rejects} rejected</div>`:''}
+            <div class="cass-total-row">
+              <span>Total</span>
+              <span>${cs.totalCount} notes${totalStr?' = '+totalStr:''}</span>
+            </div>
+          </div>`;
+        }).join('')}
+      </div>
+    </div>` : '';
+
+  // Dispense table (raw, collapsible)
+  const tableHtml = w.dispGroups.map(g=>{
+    const cols=g.cols;
+    const rowHtml=(label,values,isTotal)=>`<tr${isTotal?' class="dep-total"':''}><td>${esc(label)}</td>${cols.map(c=>`<td>${values[c]||0}</td>`).join('')}</tr>`;
+    return `<table class="dep-table"><thead><tr><th>Denom</th>${cols.map(c=>`<th>${esc(c)}</th>`).join('')}</tr></thead><tbody>
+      ${g.rows.map(r=>rowHtml(r.label,r.values,false)).join('')}
+      ${g.totals?rowHtml('TOTAL',g.totals.values,true):''}
+    </tbody></table>`;
+  }).join('');
+
+  return `
+  <div class="dep-card">
+    <div class="dep-head">
+      <span class="dep-badge ${w.verdict}">${badgeText}</span>
+      <div class="dep-title">${kindLabel}${w.cardNo?' — '+esc(w.cardNo):''}</div>
+      <div class="dep-time">${esc(w.date)} ${esc(w.startTime)}${w.endTime?' → '+esc(w.endTime):''} · ${esc(w.fname)}</div>
+    </div>
+    <div class="dep-grid">
+      <div class="dep-stat"><div class="dep-stat-label">Tran. ID / UTRNNO</div><div class="dep-stat-value">${w.tranIds.map(esc).join(', ')||'—'}</div></div>
+      <div class="dep-stat"><div class="dep-stat-label">Response Code</div><div class="dep-stat-value" style="color:${(w.respCodes||[]).some(r=>r!=='0'&&r!=='00')?'var(--warn)':'var(--text)'}">${(w.respCodes||[]).map(esc).join(', ')||'—'}</div></div>
+      <div class="dep-stat"><div class="dep-stat-label">Amount Requested</div><div class="dep-stat-value" style="color:var(--ok);font-weight:700">${(() => {
+        if (!w.amount) return '—';
+        const num = parseFloat((w.amount.value||'').replace(/,/g,''));
+        if (isNaN(num)) return '—';
+        const cur = (w.amount.currency||'').toUpperCase();
+        if (cur === 'KHR') return '៛' + num.toLocaleString(undefined,{maximumFractionDigits:0});
+        if (cur === 'USD') return '$' + num.toLocaleString(undefined,{minimumFractionDigits:2,maximumFractionDigits:2});
+        return '$' + num.toLocaleString(undefined,{minimumFractionDigits:2,maximumFractionDigits:2});
+      })()}</div></div>
+      <div class="dep-stat"><div class="dep-stat-label">Total Notes Dispensed</div><div class="dep-stat-value" style="color:var(--text);font-weight:700">${w.totalNotes > 0 ? w.totalNotes : '—'}</div></div>
+      <div class="dep-stat"><div class="dep-stat-label">Retract / Reject</div><div class="dep-stat-value" style="color:${(w.retract||w.reject)?'var(--warn)':'var(--text)'}">${w.retract} / ${w.reject}</div></div>
+      <div class="dep-stat"><div class="dep-stat-label">Dispense Confirmed</div><div class="dep-stat-value" style="color:${w.dispenseOk?'var(--ok)':'var(--muted)'}">${w.dispenseOk?'Yes':'Not found in log'}</div></div>
+      ${w.authCode?`<div class="dep-stat"><div class="dep-stat-label">Auth Code</div><div class="dep-stat-value" style="color:var(--accent);font-weight:700">${esc(w.authCode)}</div></div>`:''}
+      ${w.hostMsg?`<div class="dep-stat"><div class="dep-stat-label">Host Response</div><div class="dep-stat-value" style="color:${/CANNOT|DECLINED|FAIL/i.test(w.hostMsg)?'var(--err)':'var(--ok)'}">${esc(w.hostMsg)}</div></div>`:''}
+      ${w.iccT?`<div class="dep-stat"><div class="dep-stat-label">ICC Protocol</div><div class="dep-stat-value">${esc(w.iccT)}</div></div>`:''}
+      ${(w.genac1||w.genac2)?`<div class="dep-stat"><div class="dep-stat-label">GENAC 1 / 2</div><div class="dep-stat-value" style="font-size:11px">${esc(w.genac1||'—')} / ${esc(w.genac2||'—')}</div></div>`:''}
+      ${w.opcode?`<div class="dep-stat"><div class="dep-stat-label">Opcode</div><div class="dep-stat-value" style="font-size:11px">${esc(w.opcode.trim())}</div></div>`:''}
+    </div>
+    ${cassHtml}
+    ${!w.complete?'<div class="dep-note" style="color:var(--err);margin-top:8px">⚠ No "TRANSACTION END" found — block may be cut off.</div>':''}
+    ${tableHtml ? `<span class="dep-raw-toggle" style="margin-top:8px;display:inline-block" onclick="this.nextElementSibling.style.display=this.nextElementSibling.style.display==='none'?'block':'none'">▸ show dispense table</span><div style="display:none">${tableHtml}</div>` : ''}
+    <span class="dep-raw-toggle" onclick="this.nextElementSibling.style.display=this.nextElementSibling.style.display==='none'?'block':'none'">▸ show raw EJ text</span>
+    <pre style="display:none;background:var(--panel2);padding:8px;border-radius:6px;font-size:10px;color:var(--muted);overflow-x:auto;margin-top:6px">${esc(w.raw)}</pre>
+  </div>`;
+}
+
+function filterTxnCards(prefix) {
+  const input = document.getElementById(prefix+'SearchInput');
+  const clearBtn = document.getElementById(prefix+'SearchClear');
+  const countEl = document.getElementById(prefix+'SearchCount');
+  const noResults = document.getElementById(prefix+'NoResults');
+  const q = (input.value||'').trim().toLowerCase();
+
+  clearBtn.style.display = q ? 'block' : 'none';
+
+  const cards = document.querySelectorAll('#'+(prefix==='dep'?'depCards':'wdCards')+' .dep-card-wrap');
+  let visible = 0;
+  cards.forEach(card => {
+    const tranids = (card.dataset.tranids||'').toLowerCase();
+    const cardno  = (card.dataset.card||'').toLowerCase();
+    const date    = (card.dataset.date||'').toLowerCase();
+    // Also search inside the card text for extra fields
+    const text    = card.innerText.toLowerCase();
+    const match   = !q || tranids.includes(q) || cardno.includes(q) || date.includes(q) || text.includes(q);
+    card.style.display = match ? '' : 'none';
+    if (match) visible++;
+  });
+
+  if (q) {
+    countEl.textContent = visible + ' result' + (visible===1?'':'s');
+    noResults.style.display = visible===0 ? 'block' : 'none';
+  } else {
+    countEl.textContent = '';
+    noResults.style.display = 'none';
+  }
+}
+
+function clearTxnSearch(prefix) {
+  const input = document.getElementById(prefix+'SearchInput');
+  if (input) { input.value = ''; filterTxnCards(prefix); input.focus(); }
+}
+
+function detectSessions() {
+  const sessions=[];
+  let cur=null;
+  for (const m of ALL) {
+    const isStart=m.name&&(m.name.includes('Startup')||m.name==='In-Service'||m.name.includes('Restart'));
+    if (isStart||!cur){
+      if(cur) sessions.push(cur);
+      cur={start:m.time,end:m.time,count:1,label:m.name||'?',hasError:m.sev==='err',seq:m.seq};
+    } else {
+      cur.end=m.time; cur.count++; if(m.sev==='err') cur.hasError=true;
+    }
+  }
+  if(cur) sessions.push(cur);
+  return sessions;
+}
+
+// ERROR STATUS DECODER VIEW
+let esFilter='';
+function renderErrorStatusRef(preserveSelection) {
+  // Build module reference table (only once)
+  const tbody=document.getElementById('moduleTableBody');
+  if(tbody && !tbody.hasChildNodes()) {
+    tbody.innerHTML=Object.entries(NCR_ERROR.MODULE_CODES).map(([code,desc])=>{
+      const sev=NCR_ERROR.getModuleSev(code.padStart(2,'0'));
+      const color=sev==='err'?'var(--err)':sev==='warn'?'var(--warn)':sev==='ok'?'var(--ok)':'var(--muted)';
+      const badge=sev==='err'?'🔴':sev==='warn'?'🟡':sev==='ok'?'🟢':'⚪';
+      return `<tr><td style="color:${color}">${badge} M-${code.padStart(2,'0')}</td><td>${esc(desc)}</td></tr>`;
+    }).join('');
+  }
+
+  // Update header count badge
+  const hdr=document.getElementById('esListHeader');
+  const errMsgsAll=ALL.filter(m=>m.errorStatus);
+  const errCount=errMsgsAll.length;
+  if(hdr) hdr.innerHTML=`Error Codes from Log <span style="background:${errCount?'rgba(255,77,109,.2)':'var(--tag)'};color:${errCount?'var(--err)':'var(--muted)'};border-radius:10px;padding:1px 7px;font-size:10px;margin-left:4px">${errCount}</span>`;
+
+  // Filter by search
+  const errMsgs=errMsgsAll.filter(m=>{
+    if(!esFilter) return true;
+    const q=esFilter.toLowerCase();
+    const es=m.errorStatus;
+    return (es.raw||'').toLowerCase().includes(q)||(es.moduleDesc||'').toLowerCase().includes(q)||
+           (es.deviceName||'').toLowerCase().includes(q)||m.time.includes(q)||
+           (`M-${es.moduleBB}`).includes(q);
+  });
+
+  const logList=document.getElementById('esLogList');
+
+  if (!errMsgsAll.length) {
+    logList.innerHTML=ALL.length
+      ? '<div style="color:var(--muted);font-size:11px;padding:12px 4px">No error status codes found in the loaded log. Error status messages look like: <code style="background:var(--tag);padding:1px 4px;border-radius:3px">1234*2*E*101010000,M-04,R-13100</code></div>'
+      : '<div style="color:var(--muted);font-size:11px;padding:12px 4px">No log loaded — open log files using the 📂 button above, then come back here.</div>';
+    return;
+  }
+
+  if (!errMsgs.length) {
+    logList.innerHTML='<div style="color:var(--muted);font-size:11px;padding:12px 4px">No errors match the filter</div>';
+    return;
+  }
+
+  logList.innerHTML=errMsgs.map((m,i)=>{
+    const es=m.errorStatus;
+    const sev=es.moduleSev;
+    const sevColor=sev==='err'?'var(--err)':sev==='warn'?'var(--warn)':'var(--ok)';
+    const icon=sev==='err'?'🔴':sev==='warn'?'🟡':'✅';
+    // real index into errMsgsAll for selectLogError
+    const realIdx=errMsgsAll.indexOf(m);
+    return `<div class="es-log-item sev-${sev}" onclick="selectLogError(${realIdx})" id="eslog-${realIdx}">
+      <div class="es-log-time">${esc(m.time)} · seq #${esc(m.seq)}</div>
+      <div class="es-log-code">${icon} ${esc(es.raw||m.raw.slice(0,60))}</div>
+      <div class="es-log-desc"><span style="color:${sevColor};font-weight:600">${esc(es.deviceName)}</span> · <span style="color:var(--warn)">M-${esc(es.moduleBB)}</span> · ${esc(es.moduleDesc.slice(0,55))}</div>
+    </div>`;
+  }).join('');
+
+  // Auto-select first error if none selected yet and not preserving
+  if (!preserveSelection && errMsgs.length) {
+    const firstRealIdx=errMsgsAll.indexOf(errMsgs[0]);
+    setTimeout(()=>selectLogError(firstRealIdx), 50);
+  }
+}
+
+let esActiveIdx=-1;
+
+function selectLogError(idx) {
+  esActiveIdx=idx;
+  // Highlight selected item in list
+  document.querySelectorAll('.es-log-item').forEach(el=>el.classList.remove('active'));
+  const el=document.getElementById(`eslog-${idx}`);
+  if(el){ el.classList.add('active'); el.scrollIntoView({block:'nearest',behavior:'smooth'}); }
+
+  // Always look up from full unfiltered error list
+  const errMsgs=ALL.filter(m=>m.errorStatus);
+  const m=errMsgs[idx];
+  if (!m) return;
+  const es=m.errorStatus;
+
+  document.getElementById('esEmpty').style.display='none';
+  if(document.getElementById('esFullMsg')) document.getElementById('esFullMsg').value=es.raw||'';
+
+  displayDecoded(es, es.raw||m.raw, m, idx);
+}
+
+function decodeErrorStatus() {
+  const raw=document.getElementById('esFullMsg').value.trim();
+  if (!raw) return;
+  const decoded=NCR_ERROR.decodeFullMessage(raw);
+  document.getElementById('esEmpty').style.display='none';
+  // Clear list selection since this is a manual decode
+  document.querySelectorAll('.es-log-item').forEach(el=>el.classList.remove('active'));
+  esActiveIdx=-1;
+  if (!decoded) {
+    document.getElementById('esResult').style.display='block';
+    document.getElementById('esResult').innerHTML=`<div class="es-result" style="border-color:var(--err);background:rgba(255,77,109,.05)">
+      <div style="color:var(--err);font-weight:700;margin-bottom:6px">⚠ Could not parse</div>
+      <div style="font-size:11px;color:var(--muted)">Expected format: <code style="background:var(--tag);padding:2px 5px;border-radius:3px">*tttt*m*d*aa.a,M-bb,R-c</code><br>Example: <code style="background:var(--tag);padding:2px 5px;border-radius:3px">1234*2*E*101010000,M-04,R-13100</code></div>
+    </div>`;
+    return;
+  }
+  displayDecoded(decoded, raw);
+}
+
+// Keyboard navigation: ↑↓ on the error list
+document.addEventListener('keydown', e=>{
+  if (currentView!=='errorstatus') return;
+  const errMsgs=ALL.filter(m=>m.errorStatus);
+  if (!errMsgs.length) return;
+  if (e.key==='ArrowDown'||e.key==='ArrowUp') {
+    e.preventDefault();
+    const next = e.key==='ArrowDown'
+      ? Math.min(esActiveIdx+1, errMsgs.length-1)
+      : Math.max(esActiveIdx-1, 0);
+    if (next !== esActiveIdx) selectLogError(next);
+  }
+});
+
+
+function displayDecoded(es, raw, sourceMsg, curIdx) {
+  const sevCol=es.moduleSev==='err'?'var(--err)':es.moduleSev==='warn'?'var(--warn)':'var(--ok)';
+  const sevBg=es.moduleSev==='err'?'rgba(255,77,109,.06)':es.moduleSev==='warn'?'rgba(255,181,71,.04)':'rgba(0,214,143,.04)';
+  const sevBorder=es.moduleSev==='err'?'rgba(255,77,109,.3)':es.moduleSev==='warn'?'rgba(255,181,71,.25)':'rgba(0,214,143,.25)';
+  const icon=es.moduleSev==='err'?'🔴':es.moduleSev==='warn'?'🟡':'✅';
+
+  const errMsgs=ALL.filter(m=>m.errorStatus);
+  const total=errMsgs.length;
+  const idx = curIdx !== undefined ? curIdx : (sourceMsg ? errMsgs.indexOf(sourceMsg) : -1);
+
+  // Prev / Next navigation
+  const navHtml=idx>=0 ? `
+    <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap">
+      <button onclick="if(${idx}>0)selectLogError(${idx-1})"
+        style="background:var(--panel3);border:1px solid var(--border);border-radius:5px;color:var(--muted);padding:4px 10px;cursor:pointer;font-size:11px;opacity:${idx===0?0.3:1};pointer-events:${idx===0?'none':'auto'}">◀ Prev</button>
+      <span style="font-size:11px;color:var(--muted);min-width:60px;text-align:center">${idx+1} / ${total}</span>
+      <button onclick="if(${idx}<${total-1})selectLogError(${idx+1})"
+        style="background:var(--panel3);border:1px solid var(--border);border-radius:5px;color:var(--muted);padding:4px 10px;cursor:pointer;font-size:11px;opacity:${idx===total-1?0.3:1};pointer-events:${idx===total-1?'none':'auto'}">Next ▶</button>
+      <span style="font-size:10px;color:var(--muted2);margin-left:4px">↑↓ arrow keys</span>
+      ${sourceMsg ? `<button onclick="setView('messages');setTimeout(()=>jumpToSeq('${sourceMsg.seq}'),120)"
+        style="background:rgba(0,200,255,.08);border:1px solid rgba(0,200,255,.2);border-radius:5px;color:var(--accent);padding:4px 10px;cursor:pointer;font-size:11px;margin-left:auto">↩ View in Messages</button>` : ''}
+    </div>` : '';
+
+  let html=`<div class="es-result" style="background:${sevBg};border-color:${sevBorder}">
+    <div style="margin-bottom:10px">
+      <div style="font-family:'Consolas',monospace;font-size:12px;font-weight:700;color:var(--text);word-break:break-all;margin-bottom:8px">${icon} ${esc(raw)}</div>
+      ${navHtml}
+    </div>
+
+    <div style="font-size:10px;color:var(--muted2);text-transform:uppercase;letter-spacing:1px;margin:10px 0 5px;padding-top:8px;border-top:1px solid var(--border2)">Message Header</div>
+    <div class="es-row"><span class="es-key">Transaction #</span><span class="es-val">${esc(es.tttt)}</span></div>
+    <div class="es-row"><span class="es-key">Msg Type (m=${esc(es.msgType)})</span><span class="es-val">${esc(es.msgTypeName)}</span></div>
+    <div class="es-row"><span class="es-key">Device (d=${esc(es.device)})</span><span class="es-val">${esc(es.deviceName)}</span></div>
+    <div class="es-row" style="border-bottom:none">
+      <span class="es-key">Module M-${esc(es.moduleBB)}</span>
+      <span class="es-val" style="color:${sevCol}">${esc(es.moduleDesc)}</span>
+    </div>`;
+
+  if (es.transDecoded.length) {
+    html+=`<div style="font-size:10px;color:var(--muted2);text-transform:uppercase;letter-spacing:1px;margin:10px 0 5px;padding-top:8px;border-top:1px solid var(--border2)">Dispense Status (aa = <span style="color:var(--accent)">${esc(es.transDev||'?')}</span>)</div>`;
+    for (const r of es.transDecoded) {
+      const col=r.sev==='err'?'var(--err)':r.sev==='warn'?'var(--warn)':'var(--text)';
+      html+=`<div class="es-row"><span class="es-key">${esc(r.key)}</span><span class="es-val" style="color:${col}">${esc(r.val)}${r.desc?` <span style="color:var(--muted);font-size:10px;font-weight:400">— ${esc(r.desc)}</span>`:''}</span></div>`;
+    }
+  }
+  if (es.supplyDecoded.length) {
+    html+=`<div style="font-size:10px;color:var(--muted2);text-transform:uppercase;letter-spacing:1px;margin:10px 0 5px;padding-top:8px;border-top:1px solid var(--border2)">Supply Status (R-<span style="color:var(--accent)">${esc(es.supplyR||'?')}</span>)</div>`;
+    for (const r of es.supplyDecoded) {
+      const col=r.sev==='err'?'var(--err)':r.sev==='warn'?'var(--warn)':'var(--ok)';
+      html+=`<div class="es-row"><span class="es-key">${esc(r.key)}</span>
+        <span class="es-val" style="color:${col}">${esc(r.val)}</span>
+        ${r.sev==='err'?'<span style="font-size:9px;background:rgba(255,77,109,.15);color:var(--err);border-radius:4px;padding:1px 5px;margin-left:6px">OUT</span>':r.sev==='warn'?'<span style="font-size:9px;background:rgba(255,181,71,.15);color:var(--warn);border-radius:4px;padding:1px 5px;margin-left:6px">LOW</span>':''}
+      </div>`;
+    }
+  }
+
+  // Recommended action
+  const actions={
+    '02':'Check reject bin — too many bills rejected. Inspect notes for damage, foreign objects, or worn bills.',
+    '03':'Pick failure. Check cassette seating, pick rollers, and note condition inside the cassette.',
+    '04':'Cassette low or empty — replenish cash or verify cassette is properly seated.',
+    '05':'Sensor failure or currency jammed. Check transport path for stuck notes, clean sensors.',
+    '08':'Reject bin full or overfill sensor blocked. Empty reject bin and clear sensor.',
+    '09':'Communications failure at dispenser. Check CDM cable connections and power supply.',
+    '12':'Presenter mechanism jammed. Clear presenter area and check for stuck notes.',
+    '13':'Exit shutter jammed open. Check shutter mechanism and solenoid.',
+    '14':'Exit shutter jammed closed. Check shutter solenoid and actuator arm.',
+    '16':'Main transport timing disk or AC motor failed. Call field engineer.',
+    '18':'Currency jam in presenter transport or sensor failed. Clear jam, check transport sensors.',
+    '29':'Presenter transport timing disk or motor failure. Call field engineer.',
+    '33':'I2C bus communication failure (80852). Check internal board connections.',
+    '39':'LVDT or associated circuitry malfunctioning. Check LVDT sensor and wiring.',
+    '146':'SDC link failure. Check SDC cable between CDM and main control board.'
+  };
+  const action=actions[es.moduleBB]||actions[String(parseInt(es.moduleBB,10))];
+  if(action) {
+    html+=`<div style="margin-top:12px;padding:10px 12px;background:rgba(255,181,71,.07);border:1px solid rgba(255,181,71,.2);border-radius:7px">
+      <div style="font-size:10px;font-weight:700;color:var(--warn);margin-bottom:5px">🔧 Recommended Action</div>
+      <div style="font-size:11px;color:var(--text);line-height:1.6">${esc(action)}</div>
+    </div>`;
+  }
+
+  html+='</div>';
+  const res=document.getElementById('esResult');
+  res.style.display='block';
+  res.innerHTML=html;
+  // Scroll the right panel, not the whole page
+  const rightPanel=res.closest('div[style*="overflow-y:auto"]')||res.closest('div[style*="overflow-y: auto"]');
+  if(rightPanel) rightPanel.scrollTop=0;
+}
+
+// VIEW SWITCHING
+function setView(v) {
+  currentView=v;
+  document.querySelectorAll('.nav-tab').forEach((t,i)=>t.classList.toggle('active',['messages','flow','dashboard','errorstatus','deposits','withdrawals'][i]===v));
+  document.getElementById('msgList').style.display=v==='messages'?'flex':'none';
+  document.getElementById('msgToolbar').style.display=v==='messages'?'':'none';
+  document.getElementById('flowView').className='flow-container'+(v==='flow'?' active':'');
+  document.getElementById('dashView').className='dash-view'+(v==='dashboard'?' active':'');
+  document.getElementById('errorStatusView').className='error-status-view'+(v==='errorstatus'?' active':'');
+  document.getElementById('depositsView').className='deposits-view'+(v==='deposits'?' active':'');
+  document.getElementById('withdrawalsView').className='deposits-view'+(v==='withdrawals'?' active':'');
+  if (v==='messages') renderMessages();
+  else if (v==='flow') renderFlow();
+  else if (v==='dashboard') renderDashboard();
+  else if (v==='errorstatus') renderErrorStatusRef(false);
+  else if (v==='deposits') renderDeposits();
+  else if (v==='withdrawals') renderWithdrawals();
+}
+
+// FILTERS
+function toggleFilter(which) {
+  if (which==='host'){showHost=!showHost;document.getElementById('fHost').classList.toggle('on',showHost);}
+  else if (which==='atm'){showAtm=!showAtm;document.getElementById('fAtm').classList.toggle('on',showAtm);}
+  else if (which==='err'){showErr=!showErr;showWarn=false;document.getElementById('fErr').classList.toggle('on',showErr);document.getElementById('fWarn').classList.remove('on');}
+  else if (which==='warn'){showWarn=!showWarn;showErr=false;document.getElementById('fWarn').classList.toggle('on',showWarn);document.getElementById('fErr').classList.remove('on');}
+  else if (which==='all'){showHost=true;showAtm=true;showErr=false;showWarn=false;document.getElementById('fHost').classList.add('on');document.getElementById('fAtm').classList.add('on');document.getElementById('fErr').classList.remove('on');document.getElementById('fWarn').classList.remove('on');}
+  renderMessages();
+}
+
+document.getElementById('searchBox').addEventListener('input',e=>{searchQ=e.target.value;renderMessages();});
+
+// CONTEXT MENU
+function showCtx(e, head) {
+  e.preventDefault();
+  ctxTarget=head.parentElement;
+  const m=document.getElementById('ctxMenu');
+  m.style.left=Math.min(e.clientX,window.innerWidth-180)+'px';
+  m.style.top=Math.min(e.clientY,window.innerHeight-120)+'px';
+  m.classList.add('show');
+}
+document.addEventListener('click',()=>document.getElementById('ctxMenu').classList.remove('show'));
+
+function ctxAskAI() {
+  if (!ctxTarget) return;
+  const name=ctxTarget.querySelector('.mh-name')?.textContent||'this message';
+  const raw=ctxTarget.querySelector('.raw-pre')?.textContent||'';
+  quickAsk(`Explain this message and what it means: "${name}". Raw data: ${raw.slice(0,200)}`);
+}
+function ctxCopyRaw() {
+  if (!ctxTarget) return;
+  const raw=ctxTarget.querySelector('.raw-pre')?.textContent||'';
+  navigator.clipboard?.writeText(raw).catch(()=>{});
+}
+function ctxDecodeError() {
+  if (!ctxTarget) return;
+  const seq=ctxTarget.id.replace('row-','');
+  const msgIdx=ALL.findIndex(m=>m.seq===seq);
+  if (msgIdx<0) { setView('errorstatus'); return; }
+  const m=ALL[msgIdx];
+  if (m.errorStatus) {
+    setView('errorstatus');
+    // Find its index in the errMsgs list
+    const errMsgs=ALL.filter(x=>x.errorStatus);
+    const errIdx=errMsgs.findIndex(x=>x.seq===seq);
+    if (errIdx>=0) setTimeout(()=>selectLogError(errIdx),120);
+  } else {
+    const raw=ctxTarget.querySelector('.raw-pre')?.textContent||'';
+    const match=raw.match(/\*?(\d{1,4})\*([12])\*([A-Z])\*([^,\s]+),M-(\d+),R-([0-9]+)/);
+    if (match) {
+      setView('errorstatus');
+      setTimeout(()=>{ document.getElementById('esFullMsg').value=match[0]; decodeErrorStatus(); },120);
+    } else {
+      setView('errorstatus');
+    }
+  }
+}
+
+// AI CHAT
+function handleKey(e){if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();sendChat();}}
+
+function quickAsk(q) {
+  document.getElementById('chatInput').value=q;
+  sendChat();
+}
+
+async function sendChat() {
+  const inp=document.getElementById('chatInput');
+  const q=inp.value.trim();
+  if (!q) return;
+  inp.value='';
+  appendBubble(esc(q),'user');
+  const thinking=appendThinking();
+
+  const context=buildContext();
+  const prompt=`You are an expert in NCR APTRA Advance NDC protocol, ATM hardware, and ATM troubleshooting. You know the full NCR Error Status Message format: tttt*m*d*aa.a,M-bb,R-c where:
+- tttt = transaction serial number
+- m = 1 (unsolicited/ATM-initiated) or 2 (solicited/host-requested)
+- d = device code (E=Cash Dispenser, C=Card Reader, G=Receipt Printer, H=Journal Printer, etc.)
+- aa.a = transaction/device status (for dispenser: digit 1 is transaction code, digits 2-9 are bills from each cassette)
+- M-bb = module diagnostic status code
+- R-ccccc = supply status (digit 1=divert bin, digits 2-5=cassette 1-4 supply: 0=no change, 1=ok, 2=low, 3=out)
+
+Key Module codes (M-bb) for dispenser: 00=OK, 02=too many rejected, 03=pick failure, 04=cassette low/empty, 05=sensor/jam, 08=reject bin full, 09=comms failure, 12=presenter jammed, 13=exit shutter open, 14=exit shutter closed, 16=motor/transport fail, 18=currency jam, 29=presenter motor fail.
+
+Answer concisely but thoroughly. Use **bold** for key terms and error codes. Be specific to the log data provided. Give actionable troubleshooting steps when relevant.
+
+ATM LOG CONTEXT:
+${context}
+
+USER QUESTION: ${q}`;
+
+  try {
+    const res=await fetch('https://api.anthropic.com/v1/messages',{
+      method:'POST',
+      headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({model:'claude-sonnet-4-6',max_tokens:1000,messages:[{role:'user',content:prompt}]})
+    });
+    const data=await res.json();
+    thinking.remove();
+    const text=(data.content||[]).map(c=>c.text||'').join('');
+    appendBubble(formatAI(text||'Sorry, no response.'),'ai');
+  } catch(e) {
+    thinking.remove();
+    appendBubble('⚠ Cannot reach AI. Check your internet connection.','ai');
+  }
+}
+
+function buildContext() {
+  if (!ALL.length) return 'No log loaded yet.';
+  const errMsgs=ALL.filter(m=>m.sev==='err');
+  const warnMsgs=ALL.filter(m=>m.sev==='warn');
+  const errorStatuses=ALL.filter(m=>m.errorStatus).map(m=>`[${m.time}] ${m.errorStatus.deviceName} M-${m.errorStatus.moduleBB}: ${m.errorStatus.moduleDesc} (${m.errorStatus.msgTypeName}) Supply:${m.errorStatus.supplyR||'?'}`);
+  return `Terminal: ${termInfo.tid||'?'} | Serial: ${termInfo.serial||'?'} | SW: ${termInfo.sw||'?'}
+Files: ${loadedFiles.map(f=>f.name+'('+f.type+')').join(', ')}
+Messages: ${ALL.length} total, ${errMsgs.length} errors, ${warnMsgs.length} warnings
+Sessions: ${termInfo.sessions||'?'}
+Issues: ${ISSUES.map(i=>`[${i.sev}] ${i.title} @ ${i.sub}`).join('; ')||'none'}
+Error Status Messages: ${errorStatuses.slice(0,10).join('; ')||'none found'}
+EMV AIDs: ${emvAIDs.join(', ')||'none'}
+Cassettes: ${cassettes.map(c=>`C${c.idx} denom=${c.denom} count=${c.count}`).join(', ')||'not parsed'}
+Key events: ${ALL.filter(m=>m.sev==='err'||m.sev==='warn'||m.name==='In-Service'||m.name==='Startup / Supervisor Mode').slice(0,15).map(m=>`[${m.time}] ${m.name}: ${m.desc}`).join('; ')}`;
+}
+
+function appendBubble(html,type) {
+  const msgs=document.getElementById('chatMsgs');
+  const div=document.createElement('div');
+  div.className=`chat-bubble ${type}`;
+  div.innerHTML=html;
+  msgs.appendChild(div);
+  msgs.scrollTop=msgs.scrollHeight;
+  return div;
+}
+function appendThinking() {
+  const msgs=document.getElementById('chatMsgs');
+  const div=document.createElement('div');
+  div.className='chat-bubble ai';
+  div.innerHTML='<div class="thinking"><span></span><span></span><span></span></div>';
+  msgs.appendChild(div);
+  msgs.scrollTop=msgs.scrollHeight;
+  return div;
+}
+function formatAI(text) {
+  return text
+    .replace(/\*\*(.+?)\*\*/g,'<b>$1</b>')
+    .replace(/`(.+?)`/g,'<code>$1</code>')
+    .replace(/^### (.+)$/gm,'<b style="color:var(--accent);display:block;margin-top:6px">$1</b>')
+    .replace(/^- (.+)$/gm,'<div style="padding-left:10px;margin:2px 0">• $1</div>')
+    .replace(/\n\n/g,'<br><br>')
+    .replace(/\n/g,'<br>');
+}
+function esc(s){return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');}
+</script>
+</body>
+</html>
